@@ -99,7 +99,7 @@ builder.Host.UseNServiceBus(context =>
 
     var persistence = endpointConfiguration.UsePersistence<SqlPersistence>();
     persistence.SqlDialect<SqlDialect.MsSqlServer>();
-    persistence.ConnectionBuilder(() => new System.Data.SqlClient.SqlConnection(
+    persistence.ConnectionBuilder(() => new Microsoft.Data.SqlClient.SqlConnection(
         context.Configuration.GetConnectionString("DefaultConnection")));
 
     endpointConfiguration.EnableInstallers();
@@ -130,3 +130,6 @@ app.MapControllers();
 app.MapHealthChecks("/health");
 
 app.Run();
+
+// Make the implicit Program class accessible for integration tests
+public partial class Program { }
