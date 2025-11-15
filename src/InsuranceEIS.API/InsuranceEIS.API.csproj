@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NServiceBus" Version="9.0.0" />
+    <PackageReference Include="NServiceBus.Transport.AzureServiceBus" Version="4.0.0" />
+    <PackageReference Include="NServiceBus.Persistence.Sql" Version="8.0.0" />
+    <PackageReference Include="Serilog.AspNetCore" Version="8.0.0" />
+    <PackageReference Include="Serilog.Sinks.Console" Version="5.0.1" />
+    <PackageReference Include="Serilog.Sinks.File" Version="5.0.0" />
+    <PackageReference Include="Serilog.Sinks.ApplicationInsights" Version="4.0.0" />
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="6.5.0" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks" Version="8.0.0" />
+    <PackageReference Include="AspNetCore.HealthChecks.SqlServer" Version="8.0.0" />
+    <PackageReference Include="AspNetCore.HealthChecks.AzureServiceBus" Version="8.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\InsuranceEIS.Domain\InsuranceEIS.Domain.csproj" />
+    <ProjectReference Include="..\InsuranceEIS.Application\InsuranceEIS.Application.csproj" />
+    <ProjectReference Include="..\InsuranceEIS.Infrastructure\InsuranceEIS.Infrastructure.csproj" />
+    <ProjectReference Include="..\InsuranceEIS.Persistence\InsuranceEIS.Persistence.csproj" />
+    <ProjectReference Include="..\InsuranceEIS.Messages\InsuranceEIS.Messages.csproj" />
+    <ProjectReference Include="..\InsuranceEIS.Saga\InsuranceEIS.Saga.csproj" />
+    <ProjectReference Include="..\InsuranceEIS.Mapping\InsuranceEIS.Mapping.csproj" />
+  </ItemGroup>
+
+</Project>
