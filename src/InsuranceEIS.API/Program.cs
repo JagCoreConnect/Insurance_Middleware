@@ -1,5 +1,9 @@
 using InsuranceEIS.API;
+using InsuranceEIS.Application.Factories;
 using InsuranceEIS.Application.Interfaces;
+using InsuranceEIS.Application.Interfaces.Factories;
+using InsuranceEIS.Application.Interfaces.Processors;
+using InsuranceEIS.Application.Processors;
 using InsuranceEIS.Application.Services;
 using InsuranceEIS.Domain.Interfaces;
 using InsuranceEIS.Infrastructure.Configuration;
@@ -47,6 +51,23 @@ builder.Services.AddScoped<IDataEnrichmentService, DataEnrichmentService>();
 builder.Services.AddScoped<IMappingService, MappingService>();
 builder.Services.AddScoped<IParentCompanyService, ParentCompanyService>();
 builder.Services.AddScoped<IEISIntegrationService, EISIntegrationService>();
+
+// Register Generic Processor Factory
+builder.Services.AddSingleton<IProcessorFactory, ProcessorFactory>();
+
+// Register Validation Processors (Strategy Pattern)
+builder.Services.AddScoped<IValidationProcessor, PolicyValidationProcessor>();
+builder.Services.AddScoped<IValidationProcessor, BillingValidationProcessor>();
+builder.Services.AddScoped<IValidationProcessor, ClaimsValidationProcessor>();
+
+// Register Enrichment Processors
+builder.Services.AddScoped<IEnrichmentProcessor, GenericEnrichmentProcessor>();
+
+// Register Mapping Processors
+builder.Services.AddScoped<IMappingProcessor, GenericMappingProcessor>();
+
+// Register Execution Processors
+builder.Services.AddScoped<IExecutionProcessor, GenericExecutionProcessor>();
 
 builder.Services.AddMemoryCache();
 
