@@ -17,6 +17,7 @@
     <PackageReference Include="Serilog.Sinks.File" Version="5.0.0" />
     <PackageReference Include="Serilog.Sinks.ApplicationInsights" Version="4.0.0" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.5.0" />
+    <PackageReference Include="FluentValidation.AspNetCore" Version="11.3.0" />
     <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks" Version="8.0.0" />
     <PackageReference Include="AspNetCore.HealthChecks.SqlServer" Version="8.0.0" />
     <PackageReference Include="AspNetCore.HealthChecks.AzureServiceBus" Version="8.0.0" />
@@ -30,6 +31,10 @@
     <ProjectReference Include="..\InsuranceEIS.Messages\InsuranceEIS.Messages.csproj" />
     <ProjectReference Include="..\InsuranceEIS.Saga\InsuranceEIS.Saga.csproj" />
     <ProjectReference Include="..\InsuranceEIS.Mapping\InsuranceEIS.Mapping.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Schemas\*.xsd" />
   </ItemGroup>
 
 </Project>

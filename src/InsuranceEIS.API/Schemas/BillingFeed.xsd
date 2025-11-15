@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  =============================================================================
+  Billing Feed XSD Schema
+  =============================================================================
+  This schema defines the structure for Billing feed XML documents.
+  All incoming Billing feeds must validate against this schema before processing.
+  =============================================================================
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           elementFormDefault="qualified"
+           attributeFormDefault="unqualified">
+
+  <!-- Root element for Billing Feed -->
+  <xs:element name="BillingFeed">
+    <xs:complexType>
+      <xs:sequence>
+        <!-- Required Fields -->
+        <xs:element name="AccountNumber" type="xs:string"/>
+        <xs:element name="PolicyNumber" type="xs:string"/>
+        <xs:element name="BillingDate" type="xs:date"/>
+        <xs:element name="DueDate" type="xs:date"/>
+        <xs:element name="AmountDue" type="xs:decimal"/>
+
+        <!-- Optional Fields -->
+        <xs:element name="InvoiceNumber" type="xs:string" minOccurs="0"/>
+        <xs:element name="BillingPeriodStart" type="xs:date" minOccurs="0"/>
+        <xs:element name="BillingPeriodEnd" type="xs:date" minOccurs="0"/>
+        <xs:element name="Status" type="BillingStatus" minOccurs="0"/>
+
+        <!-- Line Items -->
+        <xs:element name="LineItems" minOccurs="0">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="LineItem" maxOccurs="unbounded">
+                <xs:complexType>
+                  <xs:sequence>
+                    <xs:element name="Description" type="xs:string"/>
+                    <xs:element name="Amount" type="xs:decimal"/>
+                    <xs:element name="Type" type="LineItemType"/>
+                  </xs:sequence>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+
+        <!-- Payment Information -->
+        <xs:element name="PaymentInfo" minOccurs="0">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="PaymentMethod" type="xs:string" minOccurs="0"/>
+              <xs:element name="LastFourDigits" type="xs:string" minOccurs="0"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+
+      <xs:attribute name="transactionId" type="xs:string" use="optional"/>
+    </xs:complexType>
+  </xs:element>
+
+  <!-- Custom Types -->
+  <xs:simpleType name="BillingStatus">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="Pending"/>
+      <xs:enumeration value="Paid"/>
+      <xs:enumeration value="Overdue"/>
+      <xs:enumeration value="Cancelled"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="LineItemType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="Premium"/>
+      <xs:enumeration value="Fee"/>
+      <xs:enumeration value="Tax"/>
+      <xs:enumeration value="Adjustment"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+</xs:schema>

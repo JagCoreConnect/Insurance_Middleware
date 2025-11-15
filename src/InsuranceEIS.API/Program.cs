@@ -7,7 +7,11 @@
 // integrating them with the EIS (Enterprise Insurance Suite) system.
 // =============================================================================
 
+using FluentValidation;
+using FluentValidation.AspNetCore;
 using InsuranceEIS.API;
+using InsuranceEIS.API.Authentication;
+using InsuranceEIS.API.Validators;
 using InsuranceEIS.Application.Factories;
 using InsuranceEIS.Application.Interfaces;
 using InsuranceEIS.Application.Interfaces.Factories;
@@ -55,6 +59,33 @@ builder.Services.AddEndpointsApiExplorer();  // API endpoint discovery for Swagg
 builder.Services.AddSwaggerGen();            // Swagger/OpenAPI documentation generation
 
 // =============================================================================
+// INPUT VALIDATION (FluentValidation)
+// =============================================================================
+// Add FluentValidation for comprehensive input validation
+// Automatically validates all incoming requests before controller actions execute
+builder.Services.AddFluentValidationAutoValidation();  // Enable automatic validation
+builder.Services.AddFluentValidationClientsideAdapters(); // Optional: client-side validation
+builder.Services.AddValidatorsFromAssemblyContaining<SubmitFeedRequestValidator>(); // Register all validators
+
+// =============================================================================
+// API KEY AUTHENTICATION
+// =============================================================================
+// Configure API key authentication for securing API endpoints
+// Clients must provide a valid API key in the X-API-Key header
+builder.Services.Configure<ApiKeySettings>(
+    builder.Configuration.GetSection("ApiKeyAuthentication")); // Load API key configuration
+
+builder.Services.AddAuthentication(ApiKeyAuthenticationOptions.DefaultScheme)
+    .AddScheme<ApiKeyAuthenticationOptions, ApiKeyAuthenticationHandler>(
+        ApiKeyAuthenticationOptions.DefaultScheme,
+        options =>
+        {
+            options.HeaderName = "X-API-Key"; // API key header name
+        });
+
+builder.Services.AddAuthorization(); // Enable authorization middleware
+
+// =============================================================================
 // CONFIGURATION SETTINGS
 // =============================================================================
 // Bind strongly-typed configuration sections from appsettings.json
@@ -90,6 +121,7 @@ builder.Services.AddScoped<IEnrichmentCacheRepository, EnrichmentCacheRepository
 // Register core business logic services
 // All services are Scoped to ensure they're created per HTTP request
 builder.Services.AddScoped<IXmlParserService, XmlParserService>();               // XML parsing and validation
+builder.Services.AddScoped<IXsdValidationService, XsdValidationService>();       // XSD schema validation
 builder.Services.AddScoped<IDataEnrichmentService, DataEnrichmentService>();     // Orchestrates data enrichment from parent SDK
 builder.Services.AddScoped<IMappingService, MappingService>();                   // Field mapping and transformation
 builder.Services.AddScoped<IParentCompanyService, ParentCompanyService>();       // Parent company SDK wrapper with caching
@@ -237,6 +269,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();  // Redirect HTTP to HTTPS
+app.UseAuthentication();    // Enable authentication middleware (API key validation)
 app.UseAuthorization();     // Enable authorization middleware
 app.MapControllers();       // Map MVC controller routes
 app.MapHealthChecks("/health");  // Expose health check endpoint at /health

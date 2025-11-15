@@ -21,6 +21,7 @@ using InsuranceEIS.Domain.Entities;
 using InsuranceEIS.Domain.Enums;
 using InsuranceEIS.Domain.Interfaces;
 using InsuranceEIS.Messages.Events;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NServiceBus;
 
@@ -28,13 +29,16 @@ namespace InsuranceEIS.API.Controllers;
 
 /// <summary>
 /// REST API controller for submitting insurance feeds and querying processing status
+/// Requires API key authentication via X-API-Key header
 /// </summary>
+[Authorize] // Require API key authentication for all endpoints
 [ApiController]
 [Route("api/[controller]")]
 public class FeedController : ControllerBase
 {
     private readonly IMessageSession _messageSession;           // NServiceBus message session for publishing events
     private readonly IXmlParserService _xmlParser;              // Service for parsing and identifying XML feed types
+    private readonly IXsdValidationService _xsdValidator;       // XSD schema validation service
     private readonly IFeedProcessingLogRepository _feedRepository;  // Repository for feed processing logs
     private readonly ILogger<FeedController> _logger;           // Structured logger
 
@@ -44,11 +48,13 @@ public class FeedController : ControllerBase
     public FeedController(
         IMessageSession messageSession,
         IXmlParserService xmlParser,
+        IXsdValidationService xsdValidator,
         IFeedProcessingLogRepository feedRepository,
         ILogger<FeedController> logger)
     {
         _messageSession = messageSession;
         _xmlParser = xmlParser;
+        _xsdValidator = xsdValidator;
         _feedRepository = feedRepository;
         _logger = logger;
     }
@@ -60,30 +66,40 @@ public class FeedController : ControllerBase
     /// <returns>HTTP 202 Accepted with feed identifier and processing status</returns>
     /// <remarks>
     /// This endpoint follows the async processing pattern:
-    /// 1. Validates the XML content is present
+    /// 1. Validates input using FluentValidation (automatic)
     /// 2. Identifies the feed type from XML root element
-    /// 3. Creates a FeedProcessingLog record with status "Received"
-    /// 4. Publishes a FeedReceivedEvent to Azure Service Bus
-    /// 5. Returns immediately with HTTP 202 Accepted
+    /// 3. Validates XML against XSD schema for feed type
+    /// 4. Creates a FeedProcessingLog record with status "Received"
+    /// 5. Publishes a FeedReceivedEvent to Azure Service Bus
+    /// 6. Returns immediately with HTTP 202 Accepted
     ///
     /// The actual processing happens asynchronously via the NServiceBus saga.
     /// Clients should poll the GET /api/feed/{id} endpoint to check status.
+    ///
+    /// SECURITY:
+    /// - Requires valid API key in X-API-Key header
+    /// - FluentValidation prevents XXE attacks and oversized payloads
+    /// - XSD validation ensures XML conforms to expected schema
     /// </remarks>
     [HttpPost]
     [ProducesResponseType(StatusCodes.Status202Accepted)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> SubmitFeed([FromBody] SubmitFeedRequest request)
     {
         try
         {
             // -------------------------------------------------------------------------
-            // STEP 1: Validate Request
+            // STEP 1: FluentValidation (Automatic via middleware)
             // -------------------------------------------------------------------------
-            // Ensure XML content is provided
-            if (string.IsNullOrWhiteSpace(request.XmlContent))
-            {
-                return BadRequest("XML content is required");
-            }
+            // FluentValidation automatically validates:
+            // - XML content is not empty
+            // - XML content size < 10 MB
+            // - XML is well-formed
+            // - No dangerous XML patterns (DOCTYPE, ENTITY, etc.)
+            // - Feed identifier format (if provided)
+            //
+            // If validation fails, returns 400 Bad Request automatically
 
             // -------------------------------------------------------------------------
             // STEP 2: Identify Feed Type
@@ -93,7 +109,28 @@ public class FeedController : ControllerBase
             var feedType = _xmlParser.IdentifyFeedType(request.XmlContent);
             if (feedType == FeedType.Unknown)
             {
+                _logger.LogWarning("Unable to identify feed type from XML content. Client: {ClientName}",
+                    User.Identity?.Name ?? "Unknown");
                 return BadRequest("Unable to identify feed type from XML content");
+            }
+
+            // -------------------------------------------------------------------------
+            // STEP 2a: XSD Schema Validation
+            // -------------------------------------------------------------------------
+            // Validate XML against XSD schema for this feed type
+            // This ensures the XML structure matches expected format
+            var (isValidSchema, schemaErrors) = await _xsdValidator.ValidateAsync(request.XmlContent, feedType);
+            if (!isValidSchema)
+            {
+                _logger.LogWarning("XSD validation failed for feed type {FeedType}. Errors: {Errors}. Client: {ClientName}",
+                    feedType, string.Join("; ", schemaErrors), User.Identity?.Name ?? "Unknown");
+
+                return BadRequest(new
+                {
+                    error = "XSD validation failed",
+                    feedType = feedType.ToString(),
+                    validationErrors = schemaErrors
+                });
             }
 
             // -------------------------------------------------------------------------
