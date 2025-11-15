@@ -1,3 +1,12 @@
+// =============================================================================
+// Insurance EIS Integration System - Main Entry Point
+// =============================================================================
+// This is the main entry point for the Insurance EIS Integration middleware.
+// It configures dependency injection, NServiceBus messaging, logging, and
+// health checks for processing insurance feeds from a parent company and
+// integrating them with the EIS (Enterprise Insurance Suite) system.
+// =============================================================================
+
 using InsuranceEIS.API;
 using InsuranceEIS.Application.Factories;
 using InsuranceEIS.Application.Interfaces;
@@ -21,115 +30,225 @@ using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// =============================================================================
+// LOGGING CONFIGURATION (Serilog)
+// =============================================================================
+// Configure structured logging with multiple sinks:
+// - Console: For local development visibility
+// - File: Daily rolling logs for troubleshooting
+// - Configuration: Additional sinks (like Application Insights) via appsettings.json
 Log.Logger = new LoggerConfiguration()
-    .ReadFrom.Configuration(builder.Configuration)
-    .Enrich.FromLogContext()
-    .WriteTo.Console()
-    .WriteTo.File("logs/insuranceeis-.txt", rollingInterval: RollingInterval.Day)
+    .ReadFrom.Configuration(builder.Configuration) // Read additional configuration from appsettings.json
+    .Enrich.FromLogContext()                       // Add contextual information to logs
+    .WriteTo.Console()                              // Write to console for development
+    .WriteTo.File("logs/insuranceeis-.txt", rollingInterval: RollingInterval.Day) // Daily log files
     .CreateLogger();
 
+// Replace default logger with Serilog
 builder.Host.UseSerilog();
 
-builder.Services.AddControllers();
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+// =============================================================================
+// ASP.NET CORE MVC & API DOCUMENTATION
+// =============================================================================
+builder.Services.AddControllers();           // Add MVC controllers for REST API
+builder.Services.AddEndpointsApiExplorer();  // API endpoint discovery for Swagger
+builder.Services.AddSwaggerGen();            // Swagger/OpenAPI documentation generation
 
+// =============================================================================
+// CONFIGURATION SETTINGS
+// =============================================================================
+// Bind strongly-typed configuration sections from appsettings.json
+// This uses the Options pattern for accessing configuration throughout the application
 builder.Services.Configure<ParentCompanySettings>(
-    builder.Configuration.GetSection("ParentCompanySDK"));
+    builder.Configuration.GetSection("ParentCompanySDK"));  // Parent company SDK settings (API key, base URL, caching)
 builder.Services.Configure<EISSettings>(
-    builder.Configuration.GetSection("EISIntegration"));
+    builder.Configuration.GetSection("EISIntegration"));    // EIS integration settings (endpoints, API key)
 
+// =============================================================================
+// DATABASE CONFIGURATION (Entity Framework Core)
+// =============================================================================
+// Configure SQL Server database context for:
+// - Feed processing logs and audit trails
+// - Mapping configurations (database-driven field mappings)
+// - Enrichment cache (60-minute TTL for parent company data)
+// - Integration error logs
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
-builder.Services.AddScoped<IFeedProcessingLogRepository, FeedProcessingLogRepository>();
-builder.Services.AddScoped<IMappingConfigurationRepository, MappingConfigurationRepository>();
-builder.Services.AddScoped<IEnrichmentCacheRepository, EnrichmentCacheRepository>();
+// =============================================================================
+// REPOSITORY PATTERN REGISTRATION
+// =============================================================================
+// Register repositories for data access abstraction
+// Using Scoped lifetime since they depend on DbContext (also scoped)
+builder.Services.AddScoped<IFeedProcessingLogRepository, FeedProcessingLogRepository>();         // Feed lifecycle tracking
+builder.Services.AddScoped<IMappingConfigurationRepository, MappingConfigurationRepository>();   // Database-driven field mappings
+builder.Services.AddScoped<IEnrichmentCacheRepository, EnrichmentCacheRepository>();             // Cached parent company data
 
-builder.Services.AddScoped<IXmlParserService, XmlParserService>();
-builder.Services.AddScoped<IDataEnrichmentService, DataEnrichmentService>();
-builder.Services.AddScoped<IMappingService, MappingService>();
-builder.Services.AddScoped<IParentCompanyService, ParentCompanyService>();
-builder.Services.AddScoped<IEISIntegrationService, EISIntegrationService>();
+// =============================================================================
+// APPLICATION SERVICES
+// =============================================================================
+// Register core business logic services
+// All services are Scoped to ensure they're created per HTTP request
+builder.Services.AddScoped<IXmlParserService, XmlParserService>();               // XML parsing and validation
+builder.Services.AddScoped<IDataEnrichmentService, DataEnrichmentService>();     // Orchestrates data enrichment from parent SDK
+builder.Services.AddScoped<IMappingService, MappingService>();                   // Field mapping and transformation
+builder.Services.AddScoped<IParentCompanyService, ParentCompanyService>();       // Parent company SDK wrapper with caching
+builder.Services.AddScoped<IEISIntegrationService, EISIntegrationService>();     // EIS REST API client
 
-// Register Generic Processor Factory
+// =============================================================================
+// PROCESSOR FACTORY (Strategy + Factory Pattern)
+// =============================================================================
+// Register the ProcessorFactory as Singleton - it's thread-safe and stateless
+// The factory uses dependency injection to discover all registered processors
+// and selects the appropriate processor based on feed type using the
+// SupportsType() method (Strategy Pattern)
 builder.Services.AddSingleton<IProcessorFactory, ProcessorFactory>();
 
-// Register Validation Processors (Strategy Pattern)
-builder.Services.AddScoped<IValidationProcessor, PolicyValidationProcessor>();
-builder.Services.AddScoped<IValidationProcessor, BillingValidationProcessor>();
-builder.Services.AddScoped<IValidationProcessor, ClaimsValidationProcessor>();
+// =============================================================================
+// VALIDATION PROCESSORS (Strategy Pattern)
+// =============================================================================
+// Register feed-type-specific validation processors
+// Each processor implements IValidationProcessor and defines which feed type
+// it supports via the SupportsType() method
+// The factory will automatically select the correct processor at runtime
+builder.Services.AddScoped<IValidationProcessor, PolicyValidationProcessor>();    // Validates Policy feeds
+builder.Services.AddScoped<IValidationProcessor, BillingValidationProcessor>();   // Validates Billing feeds
+builder.Services.AddScoped<IValidationProcessor, ClaimsValidationProcessor>();    // Validates Claims feeds
 
-// Register Enrichment Processors
-builder.Services.AddScoped<IEnrichmentProcessor, GenericEnrichmentProcessor>();
+// =============================================================================
+// GENERIC PROCESSORS (Work with all feed types)
+// =============================================================================
+// These processors are generic and work with any feed type
+// They use injected services to perform their operations
+builder.Services.AddScoped<IEnrichmentProcessor, GenericEnrichmentProcessor>();   // Enriches data from parent company SDK
+builder.Services.AddScoped<IMappingProcessor, GenericMappingProcessor>();         // Maps source fields to EIS target fields
+builder.Services.AddScoped<IExecutionProcessor, GenericExecutionProcessor>();     // Executes EIS API integration
 
-// Register Mapping Processors
-builder.Services.AddScoped<IMappingProcessor, GenericMappingProcessor>();
-
-// Register Execution Processors
-builder.Services.AddScoped<IExecutionProcessor, GenericExecutionProcessor>();
-
+// =============================================================================
+// CACHING
+// =============================================================================
+// Register in-memory cache for parent company SDK responses
+// Used by ParentCompanyService with 60-minute TTL
 builder.Services.AddMemoryCache();
 
+// =============================================================================
+// HTTP CLIENT WITH RESILIENCE POLICIES (Polly)
+// =============================================================================
+// Configure HTTP client for EIS API calls with:
+// - Circuit Breaker: Opens after 5 consecutive failures, stays open for 30s
+// - Retry with Jitter: 3 retries with exponential backoff + random jitter
+// - Timeout: 60 seconds per request
 builder.Services.AddHttpClient("EISClient", client =>
 {
+    // Attempt to set base URL from configuration (fallback to relative URLs if not set)
     var eisSettings = builder.Configuration.GetSection("EISIntegration").Get<EISSettings>();
     if (eisSettings?.Endpoints.TryGetValue("Billing", out var baseUrl) == true)
     {
         client.BaseAddress = new Uri(baseUrl);
     }
-    client.Timeout = TimeSpan.FromSeconds(60);
+    client.Timeout = TimeSpan.FromSeconds(60); // Request timeout
 })
 .AddPolicyHandler((services, request) =>
+    // Apply combined resilience policy (circuit breaker + retry)
     ResiliencePolicies.GetCombinedPolicy(services.GetRequiredService<ILogger<Program>>()));
 
+// =============================================================================
+// OBJECT MAPPING (Mapster)
+// =============================================================================
+// Register Mapster for object-to-object mapping
+// Used for mapping domain models to EIS request DTOs
 builder.Services.AddMappingServices();
 
+// =============================================================================
+// HEALTH CHECKS
+// =============================================================================
+// Configure health checks for monitoring system dependencies
+// Accessible at /health endpoint
 builder.Services.AddHealthChecks()
-    .AddSqlServer(builder.Configuration.GetConnectionString("DefaultConnection") ?? string.Empty)
-    .AddCheck<ParentCompanyHealthCheck>("ParentCompany")
-    .AddCheck<EISHealthCheck>("EIS");
+    .AddSqlServer(builder.Configuration.GetConnectionString("DefaultConnection") ?? string.Empty)  // SQL Server connectivity
+    .AddCheck<ParentCompanyHealthCheck>("ParentCompany")  // Parent company SDK availability
+    .AddCheck<EISHealthCheck>("EIS");                      // EIS API availability
 
+// =============================================================================
+// NSERVICEBUS CONFIGURATION (Saga Orchestration)
+// =============================================================================
+// Configure NServiceBus for distributed saga orchestration
+// Uses Azure Service Bus for messaging and SQL Server for saga persistence
 builder.Host.UseNServiceBus(context =>
 {
+    // Define the endpoint name (queue name in Azure Service Bus)
     var endpointConfiguration = new EndpointConfiguration("InsuranceEIS");
 
+    // -------------------------------------------------------------------------
+    // TRANSPORT: Azure Service Bus
+    // -------------------------------------------------------------------------
+    // Configure Azure Service Bus as the message transport
+    // All commands and events flow through Azure Service Bus queues/topics
     var transport = endpointConfiguration.UseTransport<AzureServiceBusTransport>();
     transport.ConnectionString(context.Configuration.GetConnectionString("AzureServiceBus"));
 
+    // -------------------------------------------------------------------------
+    // PERSISTENCE: SQL Server
+    // -------------------------------------------------------------------------
+    // Configure SQL Server persistence for saga state storage
+    // Saga state is persisted to survive service restarts and ensure exactly-once processing
     var persistence = endpointConfiguration.UsePersistence<SqlPersistence>();
-    persistence.SqlDialect<SqlDialect.MsSqlServer>();
+    persistence.SqlDialect<SqlDialect.MsSqlServer>();  // Use SQL Server dialect
     persistence.ConnectionBuilder(() => new Microsoft.Data.SqlClient.SqlConnection(
         context.Configuration.GetConnectionString("DefaultConnection")));
 
-    endpointConfiguration.EnableInstallers();
-    endpointConfiguration.SendFailedMessagesTo("error");
-    endpointConfiguration.AuditProcessedMessagesTo("audit");
+    // -------------------------------------------------------------------------
+    // INSTALLERS & ERROR HANDLING
+    // -------------------------------------------------------------------------
+    endpointConfiguration.EnableInstallers();                    // Auto-create required queues and tables
+    endpointConfiguration.SendFailedMessagesTo("error");         // Dead-letter queue for failed messages
+    endpointConfiguration.AuditProcessedMessagesTo("audit");     // Audit queue for successfully processed messages
 
+    // -------------------------------------------------------------------------
+    // RECOVERABILITY (Retry Policy)
+    // -------------------------------------------------------------------------
+    // Configure delayed retries for transient errors
+    // Failed messages are retried 3 times with 10-second increments
+    // After exhausting retries, messages are moved to error queue
     var recoverability = endpointConfiguration.Recoverability();
     recoverability.Delayed(delayed =>
     {
-        delayed.NumberOfRetries(3);
-        delayed.TimeIncrease(TimeSpan.FromSeconds(10));
+        delayed.NumberOfRetries(3);                      // Retry up to 3 times
+        delayed.TimeIncrease(TimeSpan.FromSeconds(10));  // Increase delay by 10s each retry (10s, 20s, 30s)
     });
 
     return endpointConfiguration;
 });
 
+// =============================================================================
+// BUILD APPLICATION
+// =============================================================================
 var app = builder.Build();
 
+// =============================================================================
+// MIDDLEWARE PIPELINE
+// =============================================================================
+// Configure the HTTP request pipeline
 if (app.Environment.IsDevelopment())
 {
+    // Enable Swagger UI only in development for API documentation
     app.UseSwagger();
     app.UseSwaggerUI();
 }
 
-app.UseHttpsRedirection();
-app.UseAuthorization();
-app.MapControllers();
-app.MapHealthChecks("/health");
+app.UseHttpsRedirection();  // Redirect HTTP to HTTPS
+app.UseAuthorization();     // Enable authorization middleware
+app.MapControllers();       // Map MVC controller routes
+app.MapHealthChecks("/health");  // Expose health check endpoint at /health
 
+// =============================================================================
+// START APPLICATION
+// =============================================================================
 app.Run();
 
+// =============================================================================
+// INTEGRATION TEST SUPPORT
+// =============================================================================
 // Make the implicit Program class accessible for integration tests
+// This allows WebApplicationFactory<Program> to bootstrap the application in tests
 public partial class Program { }
