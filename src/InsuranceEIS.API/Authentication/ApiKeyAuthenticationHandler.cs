@@ -110,9 +110,9 @@ public class ApiKeyAuthenticationHandler : AuthenticationHandler<ApiKeyAuthentic
             claims.Add(new Claim(ClaimTypes.Role, role));
         }
 
-        var identity = new ClaimsIdentity(claims, Options.Scheme);
+        var identity = new ClaimsIdentity(claims, Scheme.Name);
         var principal = new ClaimsPrincipal(identity);
-        var ticket = new AuthenticationTicket(principal, Options.Scheme);
+        var ticket = new AuthenticationTicket(principal, Scheme.Name);
 
         _logger.LogInformation("Successful API key authentication for client {ClientName} from {RemoteIp}",
             apiKeyDef.ClientName, Request.HttpContext.Connection.RemoteIpAddress);
@@ -125,7 +125,7 @@ public class ApiKeyAuthenticationHandler : AuthenticationHandler<ApiKeyAuthentic
     /// </summary>
     protected override async Task HandleChallengeAsync(AuthenticationProperties properties)
     {
-        Response.Headers.Add("WWW-Authenticate", $"{Options.Scheme} realm=\"Insurance EIS API\"");
+        Response.Headers.Add("WWW-Authenticate", $"{Scheme.Name} realm=\"Insurance EIS API\"");
         Response.StatusCode = 401;
 
         await Response.WriteAsJsonAsync(new
