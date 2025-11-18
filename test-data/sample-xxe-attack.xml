@@ -1,0 +1,10 @@
+<!--
+  Sample XXE Attack Attempt
+  This should be rejected by FluentValidation (dangerous XML patterns)
+-->
+<!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>
+<PolicyFeed>
+  <PolicyNumber>&xxe;</PolicyNumber>
+  <EffectiveDate>2025-01-01</EffectiveDate>
+  <ExpirationDate>2026-01-01</ExpirationDate>
+</PolicyFeed>

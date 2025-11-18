@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Sample Billing Feed - Valid Example
+  This feed contains a billing invoice with line items.
+-->
+<BillingFeed transactionId="TXN-BILL-002">
+  <!-- Required Fields -->
+  <AccountNumber>ACCT-45678</AccountNumber>
+  <PolicyNumber>POL-2025-001234</PolicyNumber>
+  <BillingDate>2025-01-15</BillingDate>
+  <DueDate>2025-02-15</DueDate>
+  <AmountDue>1850.00</AmountDue>
+
+  <!-- Optional Fields -->
+  <InvoiceNumber>INV-2025-001</InvoiceNumber>
+  <BillingPeriodStart>2025-01-01</BillingPeriodStart>
+  <BillingPeriodEnd>2025-12-31</BillingPeriodEnd>
+  <Status>Pending</Status>
+
+  <!-- Line Items -->
+  <LineItems>
+    <LineItem>
+      <Description>Comprehensive Coverage Premium</Description>
+      <Amount>850.00</Amount>
+      <Type>Premium</Type>
+    </LineItem>
+    <LineItem>
+      <Description>Collision Coverage Premium</Description>
+      <Amount>600.00</Amount>
+      <Type>Premium</Type>
+    </LineItem>
+    <LineItem>
+      <Description>Liability Coverage Premium</Description>
+      <Amount>400.00</Amount>
+      <Type>Premium</Type>
+    </LineItem>
+    <LineItem>
+      <Description>State Insurance Tax</Description>
+      <Amount>92.50</Amount>
+      <Type>Tax</Type>
+    </LineItem>
+    <LineItem>
+      <Description>Multi-Policy Discount</Description>
+      <Amount>-92.50</Amount>
+      <Type>Adjustment</Type>
+    </LineItem>
+  </LineItems>
+
+  <!-- Payment Information -->
+  <PaymentInfo>
+    <PaymentMethod>Credit Card</PaymentMethod>
+    <LastFourDigits>1234</LastFourDigits>
+  </PaymentInfo>
+</BillingFeed>
