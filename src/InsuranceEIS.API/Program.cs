@@ -205,25 +205,79 @@ builder.Services.AddHealthChecks()
 // NSERVICEBUS CONFIGURATION (Saga Orchestration)
 // =============================================================================
 // Configure NServiceBus for distributed saga orchestration
-// Uses Azure Service Bus for messaging and SQL Server for saga persistence
+// Supports multiple transports for different environments:
+// - LearningTransport: Local development (in-memory, file-based)
+// - SqlServerTransport: Realistic local testing (uses SQL Server LocalDB)
+// - AzureServiceBus: Production (cloud-based messaging)
 builder.Host.UseNServiceBus(context =>
 {
-    // Define the endpoint name (queue name in Azure Service Bus)
+    // Define the endpoint name (queue name)
     var endpointConfiguration = new EndpointConfiguration("InsuranceEIS");
 
     // -------------------------------------------------------------------------
-    // TRANSPORT: Azure Service Bus
+    // TRANSPORT CONFIGURATION (Environment-Specific)
     // -------------------------------------------------------------------------
-    // Configure Azure Service Bus as the message transport
-    // All commands and events flow through Azure Service Bus queues/topics
-    var transport = endpointConfiguration.UseTransport<AzureServiceBusTransport>();
-    transport.ConnectionString(context.Configuration.GetConnectionString("AzureServiceBus"));
+    // Select transport based on configuration (NServiceBus:TransportType)
+    var transportType = context.Configuration.GetValue<string>("NServiceBus:TransportType") ?? "Learning";
+
+    switch (transportType.ToLowerInvariant())
+    {
+        case "learning":
+            // LEARNING TRANSPORT - For local development and quick testing
+            // - No external dependencies required
+            // - Messages stored as JSON files in .learningtransport directory
+            // - Perfect for development and CI/CD pipelines
+            // - Not suitable for production
+            Log.Information("Using NServiceBus Learning Transport (local development mode)");
+            var learningTransport = endpointConfiguration.UseTransport<LearningTransport>();
+
+            // Optional: Configure storage directory (defaults to .learningtransport)
+            var storageDir = context.Configuration.GetValue<string>("NServiceBus:LearningTransportStorageDirectory");
+            if (!string.IsNullOrEmpty(storageDir))
+            {
+                learningTransport.StorageDirectory(storageDir);
+            }
+            break;
+
+        case "sqlserver":
+            // SQL SERVER TRANSPORT - For realistic local testing
+            // - Uses SQL Server LocalDB (already configured)
+            // - Messages stored in SQL tables (queues)
+            // - Supports transactions and exactly-once processing
+            // - Good for production-like local testing
+            Log.Information("Using NServiceBus SQL Server Transport (local testing mode)");
+            var sqlTransport = endpointConfiguration.UseTransport<SqlServerTransport>();
+            sqlTransport.ConnectionString(context.Configuration.GetConnectionString("DefaultConnection"));
+
+            // Use default schema for transport tables
+            sqlTransport.DefaultSchema("nsb");
+
+            // Configure transactions
+            sqlTransport.Transactions(TransportTransactionMode.SendsAtomicWithReceive);
+            break;
+
+        case "azureservicebus":
+            // AZURE SERVICE BUS TRANSPORT - For production
+            // - Cloud-based messaging service
+            // - High availability and scalability
+            // - Supports advanced features (topics, subscriptions, dead-lettering)
+            // - Requires Azure subscription
+            Log.Information("Using NServiceBus Azure Service Bus Transport (production mode)");
+            var azureTransport = endpointConfiguration.UseTransport<AzureServiceBusTransport>();
+            azureTransport.ConnectionString(context.Configuration.GetConnectionString("AzureServiceBus"));
+            break;
+
+        default:
+            throw new InvalidOperationException(
+                $"Unknown transport type: {transportType}. Valid options: Learning, SqlServer, AzureServiceBus");
+    }
 
     // -------------------------------------------------------------------------
-    // PERSISTENCE: SQL Server
+    // PERSISTENCE: SQL Server (All Transports)
     // -------------------------------------------------------------------------
     // Configure SQL Server persistence for saga state storage
     // Saga state is persisted to survive service restarts and ensure exactly-once processing
+    // Used by all transport types for consistency
     var persistence = endpointConfiguration.UsePersistence<SqlPersistence>();
     persistence.SqlDialect<SqlDialect.MsSqlServer>();  // Use SQL Server dialect
     persistence.ConnectionBuilder(() => new Microsoft.Data.SqlClient.SqlConnection(
