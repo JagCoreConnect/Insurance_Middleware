@@ -273,6 +273,13 @@ builder.Host.UseNServiceBus(context =>
     }
 
     // -------------------------------------------------------------------------
+    // SERIALIZATION: System.Text.Json
+    // -------------------------------------------------------------------------
+    // Configure JSON serialization for message bodies
+    // Uses System.Text.Json (built-in, modern, high-performance)
+    endpointConfiguration.UseSerialization<SystemJsonSerializer>();
+
+    // -------------------------------------------------------------------------
     // PERSISTENCE: SQL Server (All Transports)
     // -------------------------------------------------------------------------
     // Configure SQL Server persistence for saga state storage
