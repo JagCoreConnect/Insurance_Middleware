@@ -9,5 +9,6 @@ public enum FeedType
     Payment = 4,
     Endorsement = 5,
     Cancellation = 6,
-    Renewal = 7
+    Renewal = 7,
+    Billable = 8  // BillableFeed - contains batch of BillingDetailType items
 }

@@ -12,6 +12,7 @@ using FluentValidation.AspNetCore;
 using InsuranceEIS.API;
 using InsuranceEIS.API.Authentication;
 using InsuranceEIS.API.Validators;
+using InsuranceEIS.Application.DependencyInjection;
 using InsuranceEIS.Application.Factories;
 using InsuranceEIS.Application.Interfaces;
 using InsuranceEIS.Application.Interfaces.Factories;
@@ -22,6 +23,8 @@ using InsuranceEIS.Domain.Interfaces;
 using InsuranceEIS.Infrastructure.Configuration;
 using InsuranceEIS.Infrastructure.EIS;
 using InsuranceEIS.Infrastructure.ParentCompany;
+using InsuranceEIS.Infrastructure.Persistence;
+using InsuranceEIS.Infrastructure.Persistence.Repositories;
 using InsuranceEIS.Infrastructure.Resilience;
 using InsuranceEIS.Mapping;
 using InsuranceEIS.Persistence;
@@ -190,6 +193,22 @@ builder.Services.AddHttpClient("EISClient", client =>
 // Register Mapster for object-to-object mapping
 // Used for mapping domain models to EIS request DTOs
 builder.Services.AddMappingServices();
+
+// =============================================================================
+// BILLABLE FEED PROCESSING (Event-Driven Batch Processing)
+// =============================================================================
+// Register services for BillableFeed batch processing:
+// - Azure Data Lake Storage Gen2 integration
+// - Extensible business validation framework
+// - Dual notification system (NServiceBus + Event Grid)
+builder.Services.AddBillableFeedProcessing(builder.Configuration);
+
+// Register rejection repository for storing validation failures
+builder.Services.AddScoped<IBillingItemRejectionRepository, BillingItemRejectionRepository>();
+
+// Register Infrastructure DbContext (for batch processing entities)
+builder.Services.AddDbContext<InsuranceEISDbContext>(options =>
+    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 // =============================================================================
 // HEALTH CHECKS
