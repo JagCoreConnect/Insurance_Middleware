@@ -102,8 +102,8 @@ public class BillingItemHandler :
                 var errorDetails = validationResult.Errors.Select(e => new ValidationErrorDetail
                 {
                     RuleId = e.RuleId,
-                    Field = e.Field,
-                    Message = e.Message,
+                    Field = e.FailedFields.FirstOrDefault() ?? string.Empty,
+                    Message = e.ErrorMessage ?? string.Empty,
                     Severity = e.Severity.ToString()
                 }).ToList();
 
@@ -244,8 +244,8 @@ public class BillingItemHandler :
                 validationResult.Errors.Select(e => new
                 {
                     e.RuleId,
-                    e.Field,
-                    e.Message,
+                    Field = e.FailedFields.FirstOrDefault() ?? string.Empty,
+                    Message = e.ErrorMessage ?? string.Empty,
                     Severity = e.Severity.ToString()
                 }).ToList());
 

@@ -118,12 +118,20 @@ public class BatchCoordinatorSagaData : ContainSagaData
     /// <summary>
     /// Check if all items have been processed
     /// </summary>
-    public bool IsComplete => ProcessedItemCount >= TotalItems;
+    public bool IsComplete
+    {
+        get => ProcessedItemCount >= TotalItems;
+        // ReSharper disable once ValueParameterNotUsed - Required for NServiceBus saga serialization
+        private set { }
+    }
 
     /// <summary>
     /// Calculate success rate
     /// </summary>
-    public double SuccessRate => TotalItems > 0
-        ? (double)SuccessfulItemCount / TotalItems * 100
-        : 0;
+    public double SuccessRate
+    {
+        get => TotalItems > 0 ? (double)SuccessfulItemCount / TotalItems * 100 : 0;
+        // ReSharper disable once ValueParameterNotUsed - Required for NServiceBus saga serialization
+        private set { }
+    }
 }
