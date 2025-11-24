@@ -177,7 +177,7 @@ public class InsuranceEISDbContext : DbContext
         modelBuilder.Entity<EnrichmentCache>(entity =>
         {
             entity.HasKey(e => e.Id);
-            entity.HasIndex(e => e.CacheKey).IsUnique();
+            entity.HasIndex(e => e.Key).IsUnique();
             entity.HasIndex(e => e.ExpiresAt);
         });
 
@@ -185,8 +185,8 @@ public class InsuranceEISDbContext : DbContext
         modelBuilder.Entity<IntegrationErrorLog>(entity =>
         {
             entity.HasKey(e => e.Id);
-            entity.HasIndex(e => e.FeedProcessingLogId);
-            entity.HasIndex(e => e.OccurredAt);
+            entity.HasIndex(e => e.CorrelationId);
+            entity.HasIndex(e => e.Timestamp);
         });
     }
 }
