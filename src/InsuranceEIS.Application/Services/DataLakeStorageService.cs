@@ -125,7 +125,7 @@ public class DataLakeStorageService : IDataLakeStorageService
             }
 
             // Deserialize XML to BillableFeed
-            var serializer = new XmlSerializer(typeof(BillableFeed));
+            var serializer = new System.Xml.Serialization.XmlSerializer(typeof(BillableFeed));
             using var reader = new StringReader(xmlContent);
             var feed = (BillableFeed?)serializer.Deserialize(reader);
 
