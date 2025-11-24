@@ -81,7 +81,7 @@ public class BillingItemHandler :
             var validationContext = new ValidationContext
             {
                 CorrelationId = message.CorrelationId,
-                Properties =
+                Data =
                 {
                     ["BatchId"] = message.BatchId.ToString(),
                     ["ItemId"] = message.ItemId.ToString(),

@@ -5,6 +5,7 @@
 // items that failed business validation. Uses Entity Framework Core.
 // =============================================================================
 
+using System.Linq.Expressions;
 using System.Text.Json;
 using InsuranceEIS.Domain.Entities;
 using InsuranceEIS.Domain.Interfaces;
@@ -42,24 +43,32 @@ public class BillingItemRejectionRepository : IBillingItemRejectionRepository
         return await _context.BillingItemRejections.ToListAsync(cancellationToken);
     }
 
-    public async Task AddAsync(BillingItemRejection entity, CancellationToken cancellationToken = default)
+    public async Task<IEnumerable<BillingItemRejection>> FindAsync(Expression<Func<BillingItemRejection, bool>> predicate, CancellationToken cancellationToken = default)
+    {
+        return await _context.BillingItemRejections.Where(predicate).ToListAsync(cancellationToken);
+    }
+
+    public async Task<BillingItemRejection> AddAsync(BillingItemRejection entity, CancellationToken cancellationToken = default)
     {
         await _context.BillingItemRejections.AddAsync(entity, cancellationToken);
+        return entity;
     }
 
-    public void Update(BillingItemRejection entity)
+    public Task UpdateAsync(BillingItemRejection entity, CancellationToken cancellationToken = default)
     {
         _context.BillingItemRejections.Update(entity);
+        return Task.CompletedTask;
     }
 
-    public void Delete(BillingItemRejection entity)
+    public Task DeleteAsync(BillingItemRejection entity, CancellationToken cancellationToken = default)
     {
         _context.BillingItemRejections.Remove(entity);
+        return Task.CompletedTask;
     }
 
-    public async Task SaveChangesAsync(CancellationToken cancellationToken = default)
+    public async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
-        await _context.SaveChangesAsync(cancellationToken);
+        return await _context.SaveChangesAsync(cancellationToken);
     }
 
     #endregion
