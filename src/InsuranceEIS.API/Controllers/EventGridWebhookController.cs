@@ -221,7 +221,7 @@ public class EventGridWebhookController : ControllerBase
                 BlobUrl = blobData.Url,
                 ContainerName = containerName,
                 BlobPath = blobPath,
-                FileSizeBytes = blobData.ContentLength,
+                FileSizeBytes = blobData.ContentLength ?? 0,
                 ContentType = blobData.ContentType ?? "application/xml",
                 SourceSystem = ExtractSourceSystem(eventGridEvent.Subject),
                 FileCreatedAt = eventGridEvent.EventTime.UtcDateTime,

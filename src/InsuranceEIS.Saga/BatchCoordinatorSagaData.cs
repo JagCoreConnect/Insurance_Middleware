@@ -122,7 +122,7 @@ public class BatchCoordinatorSagaData : ContainSagaData
     {
         get => ProcessedItemCount >= TotalItems;
         // ReSharper disable once ValueParameterNotUsed - Required for NServiceBus saga serialization
-        private set { }
+        set { }
     }
 
     /// <summary>
@@ -132,6 +132,6 @@ public class BatchCoordinatorSagaData : ContainSagaData
     {
         get => TotalItems > 0 ? (double)SuccessfulItemCount / TotalItems * 100 : 0;
         // ReSharper disable once ValueParameterNotUsed - Required for NServiceBus saga serialization
-        private set { }
+        set { }
     }
 }
