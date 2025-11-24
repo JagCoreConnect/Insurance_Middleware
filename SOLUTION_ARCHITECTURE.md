@@ -101,28 +101,28 @@
 │  │  • Health Checks - System status                           │    │
 │  │  • Swagger/OpenAPI - Documentation                         │    │
 │  └─────────────────────────┬──────────────────────────────────┘    │
-│                            │                                       │
-│                            ▼                                       │
+│                            │                                        │
+│                            ▼                                        │
 │  ┌────────────────────────────────────────────────────────────┐    │
 │  │              NServiceBus Saga Orchestration                │    │
 │  │                                                            │    │
-│  │  ProcessInsuranceFeedSaga (Generic Orchestrator)           │    │
-│  │  • Manages workflow state                                  │    │
-│  │  • Handles timeouts                                        │    │
-│  │  • Implements compensation logic                           │    │
+│  │  ProcessInsuranceFeedSaga (Generic Orchestrator)          │    │
+│  │  • Manages workflow state                                 │    │
+│  │  • Handles timeouts                                       │    │
+│  │  • Implements compensation logic                          │    │
 │  └─────────────────────────┬──────────────────────────────────┘    │
-│                            │                                       │
-│                            ▼                                       │
+│                            │                                        │
+│                            ▼                                        │
 │  ┌────────────────────────────────────────────────────────────┐    │
 │  │              ProcessorFactory (Strategy Pattern)           │    │
-│  │  • Selects appropriate processor based on FeedType         │    │
-│  │  • Dependency Injection based discovery                    │    │
-│  └───┬──────────┬──────────┬──────────┬───────────────────────┘    │
+│  │  • Selects appropriate processor based on FeedType        │    │
+│  │  • Dependency Injection based discovery                   │    │
+│  └───┬──────────┬──────────┬──────────┬─────────────────────┘    │
 │      │          │          │          │                           │
 │      ▼          ▼          ▼          ▼                           │
 │  ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐                     │
 │  │Validate│ │Enrich  │ │  Map   │ │Execute │                     │
-│  │Proceso │ │Proceso │ │Proceso │ │Proceso │                     │
+│  │Proceso│ │Proceso│ │Proceso│ │Proceso│                     │
 │  └────────┘ └────────┘ └────────┘ └────────┘                     │
 │                                                                      │
 │  ┌────────────────────────────────────────────────────────────┐    │

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Sample Policy Feed - INVALID (Missing Required Fields)
+  This feed is missing EffectiveDate and ExpirationDate - should fail XSD validation
+-->
+<PolicyFeed>
+  <PolicyNumber>POL-2025-INVALID</PolicyNumber>
+  <!-- Missing: EffectiveDate -->
+  <!-- Missing: ExpirationDate -->
+  <PolicyHolderName>Invalid Test</PolicyHolderName>
+</PolicyFeed>

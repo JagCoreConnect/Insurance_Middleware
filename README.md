@@ -271,19 +271,99 @@ The solution includes:
 
 ## Extending the System
 
-### Adding a New Feed Type
+The system is designed for **maximum extensibility** with **minimum code changes** using **Strategy Pattern** and **Factory Pattern**.
 
-1. Add enum value to `FeedType.cs`
-2. Add required fields validation in `XmlParserService.cs`
-3. Add mapping configurations to database
-4. Update EIS endpoint configuration
-5. Deploy and test
+### Quick Start: Adding a New Feed Type
 
-### Adding Custom Transformations
+The system uses a **generic processor architecture** that makes adding new feed types simple:
 
-1. Add transform rule in `MappingService.cs` `ApplyTransform` method
-2. Create mapping configuration with the new rule
-3. Test with sample data
+1. **Add enum value** to `FeedType.cs`
+2. **Create processor** implementing `IValidationProcessor`
+3. **Register processor** in `Program.cs` DI container
+4. **Add configuration** (database mappings, EIS endpoint)
+
+**That's it!** The saga automatically discovers and uses your processor.
+
+#### Example: Adding "Commission" Feed Type
+
+**1. Add enum:**
+```csharp
+Commission = 8
+```
+
+**2. Create processor:**
+```csharp
+public class CommissionValidationProcessor : IValidationProcessor
+{
+    public async Task<ProcessorResult<Dictionary<string, object>>> ProcessAsync(
+        string input, FeedType feedType, CancellationToken cancellationToken)
+    {
+        // Your validation logic
+    }
+
+    public bool SupportsType(FeedType feedType) => feedType == FeedType.Commission;
+}
+```
+
+**3. Register:**
+```csharp
+builder.Services.AddScoped<IValidationProcessor, CommissionValidationProcessor>();
+```
+
+**Done!** See `docs/EXTENSIBILITY_GUIDE.md` for complete details.
+
+### Architecture for Extensibility
+
+```
+┌─────────────────────────────────────────────────┐
+│          ProcessInsuranceFeedSaga               │
+│              (Generic Orchestrator)             │
+└───────────────────┬─────────────────────────────┘
+                    │
+                    ▼
+┌─────────────────────────────────────────────────┐
+│           ProcessorFactory                      │
+│   (Selects processor based on FeedType)        │
+└───┬──────────┬──────────┬──────────┬───────────┘
+    │          │          │          │
+    ▼          ▼          ▼          ▼
+Validation Enrichment Mapping  Execution
+Processors Processors Processors Processors
+    │          │          │          │
+  Policy    Generic    Generic    Generic
+  Billing    (all)      (all)      (all)
+  Claims
+  Custom...
+```
+
+### Extensibility Features
+
+✅ **Strategy Pattern**: Different processors for different feed types
+✅ **Factory Pattern**: Automatic processor selection
+✅ **DI-Based**: Easy registration and testing
+✅ **No Saga Changes**: Add feed types without touching orchestration
+✅ **Database-Driven Mapping**: Configure without code changes
+✅ **Runtime Registration**: Dynamic processor registration
+
+### Custom Processors
+
+You can create custom processors for any stage:
+
+- **IValidationProcessor**: Custom XML validation
+- **IEnrichmentProcessor**: Custom data enrichment
+- **IMappingProcessor**: Custom field mapping
+- **IExecutionProcessor**: Custom EIS integration
+
+See `/docs/EXTENSIBILITY_GUIDE.md` for:
+- Complete extensibility guide
+- Multiple processor examples
+- Runtime registration
+- Best practices
+
+See `/docs/ADDING_NEW_FEED_TYPE_EXAMPLE.md` for:
+- Step-by-step "Commission" feed example
+- Complete code samples
+- Testing examples
 
 ## Security Considerations
 

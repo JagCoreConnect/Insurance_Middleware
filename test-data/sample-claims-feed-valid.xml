@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Sample Claims Feed - Valid Example
+  This feed contains a claim with claimant and adjuster information.
+-->
+<ClaimsFeed transactionId="TXN-CLM-003">
+  <!-- Required Fields -->
+  <ClaimNumber>CLM-2025-5678</ClaimNumber>
+  <PolicyNumber>POL-2025-001234</PolicyNumber>
+  <DateOfLoss>2025-01-10</DateOfLoss>
+  <ClaimStatus>Open</ClaimStatus>
+
+  <!-- Optional Fields -->
+  <ClaimType>Auto</ClaimType>
+  <ClaimAmount>8500.00</ClaimAmount>
+  <ReserveAmount>10000.00</ReserveAmount>
+  <PaidAmount>0.00</PaidAmount>
+  <DateReported>2025-01-11</DateReported>
+
+  <!-- Claimant Information -->
+  <Claimant>
+    <FirstName>John</FirstName>
+    <LastName>Smith</LastName>
+    <Phone>555-123-4567</Phone>
+    <Email>john.smith@example.com</Email>
+  </Claimant>
+
+  <!-- Loss Description -->
+  <LossDescription>
+    Vehicle collision at intersection of Main St and Oak Ave.
+    Front-end damage to insured vehicle. No injuries reported.
+    Police report filed under case #2025-001234.
+  </LossDescription>
+
+  <!-- Adjuster Information -->
+  <Adjuster>
+    <AdjusterId>ADJ-789</AdjusterId>
+    <AdjusterName>Sarah Johnson</AdjusterName>
+  </Adjuster>
+</ClaimsFeed>

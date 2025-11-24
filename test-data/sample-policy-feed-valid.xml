@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Sample Policy Feed - Valid Example
+  This feed contains a complete policy with customer information and coverages.
+-->
+<PolicyFeed transactionId="TXN-POL-001">
+  <!-- Required Fields -->
+  <PolicyNumber>POL-2025-001234</PolicyNumber>
+  <EffectiveDate>2025-01-01</EffectiveDate>
+  <ExpirationDate>2026-01-01</ExpirationDate>
+
+  <!-- Optional Fields -->
+  <PolicyHolderName>John Smith</PolicyHolderName>
+  <Premium>1850.00</Premium>
+  <Status>Active</Status>
+
+  <!-- Customer Information -->
+  <CustomerInfo>
+    <CustomerId>CUST-98765</CustomerId>
+    <FirstName>John</FirstName>
+    <LastName>Smith</LastName>
+    <Email>john.smith@example.com</Email>
+    <Phone>555-123-4567</Phone>
+    <Address>
+      <Street>123 Main Street</Street>
+      <City>Chicago</City>
+      <State>IL</State>
+      <ZipCode>60601</ZipCode>
+      <Country>USA</Country>
+    </Address>
+  </CustomerInfo>
+
+  <!-- Coverage Information -->
+  <Coverages>
+    <Coverage>
+      <CoverageType>Comprehensive</CoverageType>
+      <Limit>100000.00</Limit>
+      <Deductible>500.00</Deductible>
+      <Premium>850.00</Premium>
+    </Coverage>
+    <Coverage>
+      <CoverageType>Collision</CoverageType>
+      <Limit>50000.00</Limit>
+      <Deductible>1000.00</Deductible>
+      <Premium>600.00</Premium>
+    </Coverage>
+    <Coverage>
+      <CoverageType>Liability</CoverageType>
+      <Limit>300000.00</Limit>
+      <Deductible>0.00</Deductible>
+      <Premium>400.00</Premium>
+    </Coverage>
+  </Coverages>
+</PolicyFeed>

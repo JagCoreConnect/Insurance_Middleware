@@ -60,6 +60,13 @@ appsettings.*.json
 secrets.json
 *.secrets.json
 
+# Environment variables (contains secrets)
+.env
+.env.local
+.env.production
+.env.staging
+!.env.example
+
 # OS generated files
 .DS_Store
 .DS_Store?

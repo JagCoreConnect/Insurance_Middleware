@@ -75,6 +75,7 @@ public class XmlParserService : IXmlParserService
                 var name when name?.Contains("endorsement") == true => FeedType.Endorsement,
                 var name when name?.Contains("cancellation") == true => FeedType.Cancellation,
                 var name when name?.Contains("renewal") == true => FeedType.Renewal,
+                var name when name?.Contains("billablefeed") == true => FeedType.Billable,
                 _ => FeedType.Unknown
             };
         }
