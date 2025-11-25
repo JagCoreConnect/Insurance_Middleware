@@ -19,7 +19,9 @@
 // =============================================================================
 
 using System.Text.Json;
+using InsuranceEIS.Application.Configuration;
 using InsuranceEIS.Application.Interfaces;
+using InsuranceEIS.Domain.Enums;
 using InsuranceEIS.Domain.Models.Billable;
 using InsuranceEIS.Messages.Commands;
 using InsuranceEIS.Messages.Events;
@@ -91,7 +93,7 @@ public class BatchCoordinatorSaga : Saga<BatchCoordinatorSagaData>,
             if (billableFeed == null || billableFeed.BillingDetails == null || !billableFeed.BillingDetails.Any())
             {
                 _logger.LogWarning("BillableFeed is empty or invalid: BatchId={BatchId}", message.BatchId);
-                Data.CurrentStatus = "Failed";
+                Data.CurrentStatus = ProcessingStatus.Failed;
                 Data.Warnings.Add("BillableFeed is empty or invalid");
                 await RaiseCompletionEvent(context);
                 MarkAsComplete();
@@ -133,7 +135,7 @@ public class BatchCoordinatorSaga : Saga<BatchCoordinatorSagaData>,
                     ItemId = itemId,
                     CorrelationId = Data.CorrelationId,
                     ItemIndex = i,
-                    ItemDataJson = JsonSerializer.Serialize(item),
+                    ItemDataJson = JsonSerializer.Serialize(item, JsonSerializationOptions.Default),
                     CreatedAt = DateTime.UtcNow
                 };
 
@@ -151,7 +153,7 @@ public class BatchCoordinatorSaga : Saga<BatchCoordinatorSagaData>,
                 "Error downloading/parsing BillableFeed: BatchId={BatchId}, BlobUrl={BlobUrl}",
                 message.BatchId, message.BlobUrl);
 
-            Data.CurrentStatus = "Failed";
+            Data.CurrentStatus = ProcessingStatus.Failed;
             Data.Warnings.Add($"Error downloading file: {ex.Message}");
             await RaiseCompletionEvent(context);
             MarkAsComplete();
@@ -240,7 +242,7 @@ public class BatchCoordinatorSaga : Saga<BatchCoordinatorSagaData>,
             "Batch complete: BatchId={BatchId}, Success={Success}, Failed={Failed}, Total={Total}",
             Data.BatchId, Data.SuccessfulItemCount, Data.FailedValidationCount, Data.TotalItems);
 
-        Data.CurrentStatus = "Completed";
+        Data.CurrentStatus = ProcessingStatus.Completed;
         Data.CompletedAt = DateTime.UtcNow;
 
         // Archive the processed file

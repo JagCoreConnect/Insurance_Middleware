@@ -1,3 +1,5 @@
+using System.Text.Json;
+using InsuranceEIS.Application.Configuration;
 using InsuranceEIS.Application.Interfaces;
 using InsuranceEIS.Domain.Enums;
 using InsuranceEIS.Domain.Interfaces;
@@ -6,7 +8,6 @@ using InsuranceEIS.Messages.Commands;
 using InsuranceEIS.Messages.Events;
 using Microsoft.Extensions.Logging;
 using NServiceBus;
-using System.Text.Json;
 
 namespace InsuranceEIS.Saga.Handlers;
 
@@ -45,7 +46,7 @@ public class MapFeedHandler : IHandleMessages<MapFeedCommand>
             if (feed != null)
             {
                 feed.Status = ProcessingStatus.Mapped;
-                feed.MappedData = JsonSerializer.Serialize(mappedData);
+                feed.MappedData = JsonSerializer.Serialize(mappedData, JsonSerializationOptions.Default);
                 await _feedRepository.UpdateAsync(feed);
                 await _feedRepository.SaveChangesAsync();
             }
@@ -55,7 +56,7 @@ public class MapFeedHandler : IHandleMessages<MapFeedCommand>
                 FeedProcessingLogId = message.FeedProcessingLogId,
                 FeedIdentifier = message.FeedIdentifier,
                 IsSuccessful = true,
-                MappedDataJson = JsonSerializer.Serialize(mappedData),
+                MappedDataJson = JsonSerializer.Serialize(mappedData, JsonSerializationOptions.Default),
                 FeedType = message.FeedType,
                 CorrelationId = message.CorrelationId
             };

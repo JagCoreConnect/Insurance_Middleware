@@ -30,6 +30,9 @@
 // The ProcessorFactory and generic handlers handle all feed-specific logic.
 // =============================================================================
 
+using System.Text.Json;
+using InsuranceEIS.Application.Configuration;
+using InsuranceEIS.Domain.Enums;
 using InsuranceEIS.Messages.Commands;
 using InsuranceEIS.Messages.Events;
 using InsuranceEIS.Messages.Timeouts;
@@ -120,7 +123,7 @@ public class ProcessInsuranceFeedSaga : Saga<ProcessInsuranceFeedSagaData>,
         Data.FeedIdentifier = message.FeedIdentifier;
         Data.FeedType = message.FeedType;
         Data.ReceivedAt = message.ReceivedAt;
-        Data.CurrentStatus = "Received";
+        Data.CurrentStatus = ProcessingStatus.Received;
 
         // Set timeout for validation stage (60 seconds)
         // If validation doesn't complete in 60s, Timeout() method will be called
@@ -176,8 +179,8 @@ public class ProcessInsuranceFeedSaga : Saga<ProcessInsuranceFeedSagaData>,
         _logger.LogInformation("Validation completed for feed {FeedIdentifier}", message.FeedIdentifier);
 
         // Update saga state
-        Data.CurrentStatus = "Validated";
-        Data.ParsedDataJson = System.Text.Json.JsonSerializer.Serialize(message.ParsedData);
+        Data.CurrentStatus = ProcessingStatus.Validated;
+        Data.ParsedDataJson = JsonSerializer.Serialize(message.ParsedData, JsonSerializationOptions.Default);
 
         // Set timeout for enrichment stage (180 seconds = 3 minutes)
         // Enrichment may take longer due to parent company SDK calls
@@ -232,7 +235,7 @@ public class ProcessInsuranceFeedSaga : Saga<ProcessInsuranceFeedSagaData>,
         _logger.LogInformation("Enrichment completed for feed {FeedIdentifier}", message.FeedIdentifier);
 
         // Update saga state
-        Data.CurrentStatus = "Enriched";
+        Data.CurrentStatus = ProcessingStatus.Enriched;
         Data.EnrichedDataJson = message.EnrichedDataJson;
         Data.Warnings.AddRange(message.Warnings);  // e.g., "Used cached data", "Partial enrichment"
 
@@ -287,7 +290,7 @@ public class ProcessInsuranceFeedSaga : Saga<ProcessInsuranceFeedSagaData>,
         _logger.LogInformation("Mapping completed for feed {FeedIdentifier}", message.FeedIdentifier);
 
         // Update saga state
-        Data.CurrentStatus = "Mapped";
+        Data.CurrentStatus = ProcessingStatus.Mapped;
         Data.MappedDataJson = message.MappedDataJson;
 
         // Set timeout for execution stage (300 seconds = 5 minutes)
@@ -344,7 +347,7 @@ public class ProcessInsuranceFeedSaga : Saga<ProcessInsuranceFeedSagaData>,
         _logger.LogInformation("EIS execution completed successfully for feed {FeedIdentifier}", message.FeedIdentifier);
 
         // Update saga state for final time
-        Data.CurrentStatus = "Completed";
+        Data.CurrentStatus = ProcessingStatus.Completed;
         Data.EISResponse = message.EISResponse;
 
         // Mark saga as complete
@@ -455,7 +458,7 @@ public class ProcessInsuranceFeedSaga : Saga<ProcessInsuranceFeedSagaData>,
 
                 default:
                     _logger.LogWarning("Unknown failed step {Step}, cannot retry", message.FailedStep);
-                    Data.CurrentStatus = "Failed";
+                    Data.CurrentStatus = ProcessingStatus.Failed;
                     MarkAsComplete();
                     break;
             }
@@ -466,7 +469,7 @@ public class ProcessInsuranceFeedSaga : Saga<ProcessInsuranceFeedSagaData>,
                 message.FeedIdentifier);
 
             // Give up - mark as failed and complete saga
-            Data.CurrentStatus = "Failed";
+            Data.CurrentStatus = ProcessingStatus.Failed;
             MarkAsComplete();
         }
     }

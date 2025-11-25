@@ -1,3 +1,5 @@
+using System.Text.Json;
+using InsuranceEIS.Application.Configuration;
 using InsuranceEIS.Application.Interfaces.Factories;
 using InsuranceEIS.Domain.Enums;
 using InsuranceEIS.Domain.Interfaces;
@@ -5,7 +7,6 @@ using InsuranceEIS.Messages.Commands;
 using InsuranceEIS.Messages.Events;
 using Microsoft.Extensions.Logging;
 using NServiceBus;
-using System.Text.Json;
 
 namespace InsuranceEIS.Saga.Handlers;
 
@@ -128,7 +129,7 @@ public class GenericEnrichFeedHandler : IHandleMessages<EnrichFeedCommand>
             if (result.IsSuccess && result.Data != null)
             {
                 feed.Status = ProcessingStatus.Enriched;
-                feed.EnrichedData = JsonSerializer.Serialize(result.Data);
+                feed.EnrichedData = JsonSerializer.Serialize(result.Data, JsonSerializationOptions.Default);
             }
             else
             {
@@ -144,7 +145,7 @@ public class GenericEnrichFeedHandler : IHandleMessages<EnrichFeedCommand>
                 FeedProcessingLogId = message.FeedProcessingLogId,
                 FeedIdentifier = message.FeedIdentifier,
                 IsSuccessful = result.IsSuccess,
-                EnrichedDataJson = result.Data != null ? JsonSerializer.Serialize(result.Data) : string.Empty,
+                EnrichedDataJson = result.Data != null ? JsonSerializer.Serialize(result.Data, JsonSerializationOptions.Default) : string.Empty,
                 Warnings = result.Warnings,
                 CorrelationId = message.CorrelationId
             };
@@ -222,7 +223,7 @@ public class GenericMapFeedHandler : IHandleMessages<MapFeedCommand>
             if (result.IsSuccess && result.Data != null)
             {
                 feed.Status = ProcessingStatus.Mapped;
-                feed.MappedData = JsonSerializer.Serialize(result.Data);
+                feed.MappedData = JsonSerializer.Serialize(result.Data, JsonSerializationOptions.Default);
             }
             else
             {
@@ -238,7 +239,7 @@ public class GenericMapFeedHandler : IHandleMessages<MapFeedCommand>
                 FeedProcessingLogId = message.FeedProcessingLogId,
                 FeedIdentifier = message.FeedIdentifier,
                 IsSuccessful = result.IsSuccess,
-                MappedDataJson = result.Data != null ? JsonSerializer.Serialize(result.Data) : string.Empty,
+                MappedDataJson = result.Data != null ? JsonSerializer.Serialize(result.Data, JsonSerializationOptions.Default) : string.Empty,
                 FeedType = message.FeedType,
                 CorrelationId = message.CorrelationId
             };

@@ -6,6 +6,7 @@
 // and collects results from all child sagas.
 // =============================================================================
 
+using InsuranceEIS.Domain.Enums;
 using NServiceBus;
 
 namespace InsuranceEIS.Saga;
@@ -28,7 +29,7 @@ public class BatchCoordinatorSagaData : ContainSagaData
     /// <summary>
     /// Current processing status
     /// </summary>
-    public string CurrentStatus { get; set; } = "Received";
+    public ProcessingStatus CurrentStatus { get; set; } = ProcessingStatus.Received;
 
     /// <summary>
     /// Azure Blob URL where the file is stored

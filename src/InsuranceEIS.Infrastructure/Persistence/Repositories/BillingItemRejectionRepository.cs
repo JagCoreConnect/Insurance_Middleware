@@ -7,6 +7,7 @@
 
 using System.Linq.Expressions;
 using System.Text.Json;
+using InsuranceEIS.Application.Configuration;
 using InsuranceEIS.Domain.Entities;
 using InsuranceEIS.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -97,7 +98,7 @@ public class BillingItemRejectionRepository : IBillingItemRejectionRepository
             ProductLine = productLine,
             TransactionType = transactionType,
             ItemDataJson = itemDataJson,
-            ValidationErrorsJson = JsonSerializer.Serialize(validationErrors),
+            ValidationErrorsJson = JsonSerializer.Serialize(validationErrors, JsonSerializationOptions.Default),
             RejectedAt = DateTime.UtcNow,
             IsReviewed = false,
             ResolutionStatus = RejectionResolutionStatus.Pending

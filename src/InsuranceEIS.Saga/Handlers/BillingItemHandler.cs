@@ -16,6 +16,7 @@
 // =============================================================================
 
 using System.Text.Json;
+using InsuranceEIS.Application.Configuration;
 using InsuranceEIS.Application.Validation.Framework;
 using InsuranceEIS.Domain.Interfaces;
 using InsuranceEIS.Domain.Models.Billable;
@@ -210,7 +211,7 @@ public class BillingItemHandler :
                     ProductLine = billingItem.ProductLine,
                     TransactionType = billingItem.TransactionType,
                     InvoiceCount = billingItem.Invoices?.Count ?? 0
-                })
+                }, JsonSerializationOptions.Default)
             };
 
             await context.Publish(processedEvent);
