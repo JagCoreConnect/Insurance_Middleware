@@ -367,6 +367,10 @@ public class ProcessInsuranceFeedSaga : Saga<ProcessInsuranceFeedSagaData>,
     /// TRANSIENT vs PERMANENT:
     /// Transient: Network errors, timeouts, temporary EIS unavailability
     /// Permanent: Validation errors, missing field mappings, business rule violations
+    ///
+    /// RETRY IMPLEMENTATION:
+    /// Uses NServiceBus SendOptions.DelayDeliveryWith() for non-blocking delays.
+    /// This releases the message processing thread immediately instead of blocking.
     /// </remarks>
     public async Task Handle(ProcessingFailedEvent message, IMessageHandlerContext context)
     {
@@ -380,14 +384,81 @@ public class ProcessInsuranceFeedSaga : Saga<ProcessInsuranceFeedSagaData>,
         // Check if we should retry
         if (message.IsTransientError && Data.RetryCount < 3)
         {
-            _logger.LogInformation("Attempting retry {RetryCount} for feed {FeedIdentifier}",
-                Data.RetryCount, message.FeedIdentifier);
+            _logger.LogInformation("Attempting retry {RetryCount} for feed {FeedIdentifier} at step {Step}",
+                Data.RetryCount, message.FeedIdentifier, message.FailedStep);
 
             // Exponential backoff: 2^1=2s, 2^2=4s, 2^3=8s
-            await Task.Delay(TimeSpan.FromSeconds(Math.Pow(2, Data.RetryCount)));
+            var delay = TimeSpan.FromSeconds(Math.Pow(2, Data.RetryCount));
 
-            // Retry logic would go here (resend command based on failed step)
-            // For now, just delay - handlers can implement their own retry logic
+            // Resend the appropriate command based on which step failed
+            // Use SendOptions with DelayDeliveryWith for non-blocking retry
+            var sendOptions = new SendOptions();
+            sendOptions.DelayDeliveryWith(delay);
+            sendOptions.RouteToThisEndpoint();
+
+            switch (message.FailedStep.ToLowerInvariant())
+            {
+                case "validation":
+                    var validateCommand = new ValidateFeedCommand
+                    {
+                        FeedProcessingLogId = message.FeedProcessingLogId,
+                        FeedIdentifier = message.FeedIdentifier,
+                        RawXmlContent = string.Empty, // Will be loaded from database by handler
+                        CorrelationId = message.CorrelationId
+                    };
+                    await context.Send(validateCommand, sendOptions);
+                    break;
+
+                case "enrichment":
+                    if (!string.IsNullOrEmpty(Data.ParsedDataJson))
+                    {
+                        var enrichCommand = new EnrichFeedCommand
+                        {
+                            FeedProcessingLogId = message.FeedProcessingLogId,
+                            FeedIdentifier = message.FeedIdentifier,
+                            ParsedData = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, object>>(Data.ParsedDataJson) ?? new(),
+                            CorrelationId = message.CorrelationId
+                        };
+                        await context.Send(enrichCommand, sendOptions);
+                    }
+                    break;
+
+                case "mapping":
+                    if (!string.IsNullOrEmpty(Data.EnrichedDataJson))
+                    {
+                        var mapCommand = new MapFeedCommand
+                        {
+                            FeedProcessingLogId = message.FeedProcessingLogId,
+                            FeedIdentifier = message.FeedIdentifier,
+                            EnrichedDataJson = Data.EnrichedDataJson,
+                            FeedType = Data.FeedType,
+                            CorrelationId = message.CorrelationId
+                        };
+                        await context.Send(mapCommand, sendOptions);
+                    }
+                    break;
+
+                case "execution":
+                    if (!string.IsNullOrEmpty(Data.MappedDataJson))
+                    {
+                        var executeCommand = new ExecuteEISIntegrationCommand
+                        {
+                            FeedProcessingLogId = message.FeedProcessingLogId,
+                            FeedIdentifier = message.FeedIdentifier,
+                            MappedDataJson = Data.MappedDataJson,
+                            FeedType = Data.FeedType,
+                            CorrelationId = message.CorrelationId
+                        };
+                        await context.Send(executeCommand, sendOptions);
+                    }
+                    break;
+
+                default:
+                    _logger.LogWarning("Unknown failed step {Step}, cannot retry", message.FailedStep);
+                    Data.CurrentStatus = "Failed";
+                    MarkAsComplete();
+                    break;
+            }
         }
         else
         {

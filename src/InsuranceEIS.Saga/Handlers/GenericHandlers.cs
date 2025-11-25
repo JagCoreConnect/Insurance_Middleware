@@ -39,28 +39,54 @@ public class GenericValidateFeedHandler : IHandleMessages<ValidateFeedCommand>
             return;
         }
 
-        // Get the appropriate processor for this feed type
-        var processor = _processorFactory.GetValidationProcessor(feed.FeedType);
-
-        // Execute validation using the processor
-        var result = await processor.ProcessAsync(message.RawXmlContent, feed.FeedType, context.CancellationToken);
-
-        feed.Status = result.IsSuccess ? ProcessingStatus.Validated : ProcessingStatus.Failed;
-        await _feedRepository.UpdateAsync(feed);
-        await _feedRepository.SaveChangesAsync();
-
-        // Publish event
-        var validationEvent = new ValidationCompletedEvent
+        try
         {
-            FeedProcessingLogId = message.FeedProcessingLogId,
-            FeedIdentifier = message.FeedIdentifier,
-            IsValid = result.IsSuccess,
-            ValidationErrors = result.Errors,
-            ParsedData = result.Data ?? new Dictionary<string, object>(),
-            CorrelationId = message.CorrelationId
-        };
+            // Get the appropriate processor for this feed type
+            var processor = _processorFactory.GetValidationProcessor(feed.FeedType);
 
-        await context.Publish(validationEvent);
+            // Execute validation using the processor
+            var result = await processor.ProcessAsync(message.RawXmlContent, feed.FeedType, context.CancellationToken);
+
+            feed.Status = result.IsSuccess ? ProcessingStatus.Validated : ProcessingStatus.Failed;
+            await _feedRepository.UpdateAsync(feed);
+            await _feedRepository.SaveChangesAsync();
+
+            // Publish event
+            var validationEvent = new ValidationCompletedEvent
+            {
+                FeedProcessingLogId = message.FeedProcessingLogId,
+                FeedIdentifier = message.FeedIdentifier,
+                IsValid = result.IsSuccess,
+                ValidationErrors = result.Errors,
+                ParsedData = result.Data ?? new Dictionary<string, object>(),
+                CorrelationId = message.CorrelationId
+            };
+
+            await context.Publish(validationEvent);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unhandled exception during validation for feed {FeedIdentifier}", message.FeedIdentifier);
+
+            feed.Status = ProcessingStatus.Failed;
+            feed.ErrorDetails = $"Validation processor error: {ex.Message}";
+            await _feedRepository.UpdateAsync(feed);
+            await _feedRepository.SaveChangesAsync();
+
+            // Publish failure event to keep saga in control
+            var failedEvent = new ProcessingFailedEvent
+            {
+                FeedProcessingLogId = message.FeedProcessingLogId,
+                FeedIdentifier = message.FeedIdentifier,
+                FailureReason = $"Validation processor exception: {ex.Message}",
+                FailedStep = "Validation",
+                IsTransientError = false, // Processor exceptions are usually configuration errors
+                RetryCount = 0,
+                CorrelationId = message.CorrelationId
+            };
+
+            await context.Publish(failedEvent);
+        }
     }
 }
 
@@ -94,34 +120,60 @@ public class GenericEnrichFeedHandler : IHandleMessages<EnrichFeedCommand>
             return;
         }
 
-        var processor = _processorFactory.GetEnrichmentProcessor(feed.FeedType);
-        var result = await processor.ProcessAsync(message.ParsedData, feed.FeedType, context.CancellationToken);
+        try
+        {
+            var processor = _processorFactory.GetEnrichmentProcessor(feed.FeedType);
+            var result = await processor.ProcessAsync(message.ParsedData, feed.FeedType, context.CancellationToken);
 
-        if (result.IsSuccess && result.Data != null)
-        {
-            feed.Status = ProcessingStatus.Enriched;
-            feed.EnrichedData = JsonSerializer.Serialize(result.Data);
+            if (result.IsSuccess && result.Data != null)
+            {
+                feed.Status = ProcessingStatus.Enriched;
+                feed.EnrichedData = JsonSerializer.Serialize(result.Data);
+            }
+            else
+            {
+                feed.Status = ProcessingStatus.Failed;
+                feed.ErrorDetails = string.Join("; ", result.Errors);
+            }
+
+            await _feedRepository.UpdateAsync(feed);
+            await _feedRepository.SaveChangesAsync();
+
+            var enrichmentEvent = new EnrichmentCompletedEvent
+            {
+                FeedProcessingLogId = message.FeedProcessingLogId,
+                FeedIdentifier = message.FeedIdentifier,
+                IsSuccessful = result.IsSuccess,
+                EnrichedDataJson = result.Data != null ? JsonSerializer.Serialize(result.Data) : string.Empty,
+                Warnings = result.Warnings,
+                CorrelationId = message.CorrelationId
+            };
+
+            await context.Publish(enrichmentEvent);
         }
-        else
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "Unhandled exception during enrichment for feed {FeedIdentifier}", message.FeedIdentifier);
+
             feed.Status = ProcessingStatus.Failed;
-            feed.ErrorDetails = string.Join("; ", result.Errors);
+            feed.ErrorDetails = $"Enrichment processor error: {ex.Message}";
+            await _feedRepository.UpdateAsync(feed);
+            await _feedRepository.SaveChangesAsync();
+
+            // Publish failure event to keep saga in control
+            var failedEvent = new ProcessingFailedEvent
+            {
+                FeedProcessingLogId = message.FeedProcessingLogId,
+                FeedIdentifier = message.FeedIdentifier,
+                FailureReason = $"Enrichment processor exception: {ex.Message}",
+                FailedStep = "Enrichment",
+                IsTransientError = true, // Network/SDK errors are usually transient
+                RetryCount = 0,
+                CorrelationId = message.CorrelationId
+            };
+
+            await context.Publish(failedEvent);
         }
-
-        await _feedRepository.UpdateAsync(feed);
-        await _feedRepository.SaveChangesAsync();
-
-        var enrichmentEvent = new EnrichmentCompletedEvent
-        {
-            FeedProcessingLogId = message.FeedProcessingLogId,
-            FeedIdentifier = message.FeedIdentifier,
-            IsSuccessful = result.IsSuccess,
-            EnrichedDataJson = result.Data != null ? JsonSerializer.Serialize(result.Data) : string.Empty,
-            Warnings = result.Warnings,
-            CorrelationId = message.CorrelationId
-        };
-
-        await context.Publish(enrichmentEvent);
     }
 }
 
@@ -155,41 +207,67 @@ public class GenericMapFeedHandler : IHandleMessages<MapFeedCommand>
             return;
         }
 
-        var enrichedData = JsonSerializer.Deserialize<Domain.Models.EnrichedFeedData>(message.EnrichedDataJson);
-        if (enrichedData == null)
+        try
         {
-            _logger.LogError("Failed to deserialize enriched data");
-            return;
-        }
+            var enrichedData = JsonSerializer.Deserialize<Domain.Models.EnrichedFeedData>(message.EnrichedDataJson);
+            if (enrichedData == null)
+            {
+                _logger.LogError("Failed to deserialize enriched data");
+                return;
+            }
 
-        var processor = _processorFactory.GetMappingProcessor(feed.FeedType);
-        var result = await processor.ProcessAsync(enrichedData, feed.FeedType, context.CancellationToken);
+            var processor = _processorFactory.GetMappingProcessor(feed.FeedType);
+            var result = await processor.ProcessAsync(enrichedData, feed.FeedType, context.CancellationToken);
 
-        if (result.IsSuccess && result.Data != null)
-        {
-            feed.Status = ProcessingStatus.Mapped;
-            feed.MappedData = JsonSerializer.Serialize(result.Data);
+            if (result.IsSuccess && result.Data != null)
+            {
+                feed.Status = ProcessingStatus.Mapped;
+                feed.MappedData = JsonSerializer.Serialize(result.Data);
+            }
+            else
+            {
+                feed.Status = ProcessingStatus.Failed;
+                feed.ErrorDetails = string.Join("; ", result.Errors);
+            }
+
+            await _feedRepository.UpdateAsync(feed);
+            await _feedRepository.SaveChangesAsync();
+
+            var mappingEvent = new MappingCompletedEvent
+            {
+                FeedProcessingLogId = message.FeedProcessingLogId,
+                FeedIdentifier = message.FeedIdentifier,
+                IsSuccessful = result.IsSuccess,
+                MappedDataJson = result.Data != null ? JsonSerializer.Serialize(result.Data) : string.Empty,
+                FeedType = message.FeedType,
+                CorrelationId = message.CorrelationId
+            };
+
+            await context.Publish(mappingEvent);
         }
-        else
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "Unhandled exception during mapping for feed {FeedIdentifier}", message.FeedIdentifier);
+
             feed.Status = ProcessingStatus.Failed;
-            feed.ErrorDetails = string.Join("; ", result.Errors);
+            feed.ErrorDetails = $"Mapping processor error: {ex.Message}";
+            await _feedRepository.UpdateAsync(feed);
+            await _feedRepository.SaveChangesAsync();
+
+            // Publish failure event to keep saga in control
+            var failedEvent = new ProcessingFailedEvent
+            {
+                FeedProcessingLogId = message.FeedProcessingLogId,
+                FeedIdentifier = message.FeedIdentifier,
+                FailureReason = $"Mapping processor exception: {ex.Message}",
+                FailedStep = "Mapping",
+                IsTransientError = false, // Mapping errors are usually configuration issues
+                RetryCount = 0,
+                CorrelationId = message.CorrelationId
+            };
+
+            await context.Publish(failedEvent);
         }
-
-        await _feedRepository.UpdateAsync(feed);
-        await _feedRepository.SaveChangesAsync();
-
-        var mappingEvent = new MappingCompletedEvent
-        {
-            FeedProcessingLogId = message.FeedProcessingLogId,
-            FeedIdentifier = message.FeedIdentifier,
-            IsSuccessful = result.IsSuccess,
-            MappedDataJson = result.Data != null ? JsonSerializer.Serialize(result.Data) : string.Empty,
-            FeedType = message.FeedType,
-            CorrelationId = message.CorrelationId
-        };
-
-        await context.Publish(mappingEvent);
     }
 }
 
@@ -223,41 +301,67 @@ public class GenericExecuteEISIntegrationHandler : IHandleMessages<ExecuteEISInt
             return;
         }
 
-        var mappedData = JsonSerializer.Deserialize<object>(message.MappedDataJson);
-        if (mappedData == null)
+        try
         {
-            _logger.LogError("Failed to deserialize mapped data");
-            return;
-        }
+            var mappedData = JsonSerializer.Deserialize<object>(message.MappedDataJson);
+            if (mappedData == null)
+            {
+                _logger.LogError("Failed to deserialize mapped data");
+                return;
+            }
 
-        var processor = _processorFactory.GetExecutionProcessor(feed.FeedType);
-        var result = await processor.ProcessAsync(mappedData, feed.FeedType, context.CancellationToken);
+            var processor = _processorFactory.GetExecutionProcessor(feed.FeedType);
+            var result = await processor.ProcessAsync(mappedData, feed.FeedType, context.CancellationToken);
 
-        if (result.IsSuccess)
-        {
-            feed.Status = ProcessingStatus.Completed;
-            feed.EISResponse = result.Data;
-            feed.CompletedAt = DateTime.UtcNow;
+            if (result.IsSuccess)
+            {
+                feed.Status = ProcessingStatus.Completed;
+                feed.EISResponse = result.Data;
+                feed.CompletedAt = DateTime.UtcNow;
+            }
+            else
+            {
+                feed.Status = ProcessingStatus.Failed;
+                feed.ErrorDetails = string.Join("; ", result.Errors);
+            }
+
+            await _feedRepository.UpdateAsync(feed);
+            await _feedRepository.SaveChangesAsync();
+
+            var executionEvent = new EISExecutionCompletedEvent
+            {
+                FeedProcessingLogId = message.FeedProcessingLogId,
+                FeedIdentifier = message.FeedIdentifier,
+                IsSuccessful = result.IsSuccess,
+                EISResponse = result.Data,
+                ErrorMessage = result.Errors.FirstOrDefault(),
+                CorrelationId = message.CorrelationId
+            };
+
+            await context.Publish(executionEvent);
         }
-        else
+        catch (Exception ex)
         {
+            _logger.LogError(ex, "Unhandled exception during EIS execution for feed {FeedIdentifier}", message.FeedIdentifier);
+
             feed.Status = ProcessingStatus.Failed;
-            feed.ErrorDetails = string.Join("; ", result.Errors);
+            feed.ErrorDetails = $"Execution processor error: {ex.Message}";
+            await _feedRepository.UpdateAsync(feed);
+            await _feedRepository.SaveChangesAsync();
+
+            // Publish failure event to keep saga in control
+            var failedEvent = new ProcessingFailedEvent
+            {
+                FeedProcessingLogId = message.FeedProcessingLogId,
+                FeedIdentifier = message.FeedIdentifier,
+                FailureReason = $"Execution processor exception: {ex.Message}",
+                FailedStep = "Execution",
+                IsTransientError = true, // Network/API errors are usually transient
+                RetryCount = 0,
+                CorrelationId = message.CorrelationId
+            };
+
+            await context.Publish(failedEvent);
         }
-
-        await _feedRepository.UpdateAsync(feed);
-        await _feedRepository.SaveChangesAsync();
-
-        var executionEvent = new EISExecutionCompletedEvent
-        {
-            FeedProcessingLogId = message.FeedProcessingLogId,
-            FeedIdentifier = message.FeedIdentifier,
-            IsSuccessful = result.IsSuccess,
-            EISResponse = result.Data,
-            ErrorMessage = result.Errors.FirstOrDefault(),
-            CorrelationId = message.CorrelationId
-        };
-
-        await context.Publish(executionEvent);
     }
 }
