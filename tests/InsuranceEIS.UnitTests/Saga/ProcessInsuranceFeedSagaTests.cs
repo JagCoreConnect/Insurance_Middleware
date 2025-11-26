@@ -1,4 +1,5 @@
 using FluentAssertions;
+using InsuranceEIS.Domain.Enums;
 using InsuranceEIS.Messages.Events;
 using InsuranceEIS.Saga;
 using Microsoft.Extensions.Logging;
@@ -38,7 +39,7 @@ public class ProcessInsuranceFeedSagaTests
 
         // Assert
         saga.Data.FeedIdentifier.Should().Be("TEST-001");
-        saga.Data.CurrentStatus.Should().Be("Received");
+        saga.Data.CurrentStatus.Should().Be(ProcessingStatus.Received);
         context.SentMessages.Should().HaveCount(1);
     }
 
@@ -65,7 +66,7 @@ public class ProcessInsuranceFeedSagaTests
         await saga.Handle(validationEvent, context);
 
         // Assert
-        saga.Data.CurrentStatus.Should().Be("Validated");
+        saga.Data.CurrentStatus.Should().Be(ProcessingStatus.Validated);
         context.SentMessages.Should().HaveCount(1);
     }
 

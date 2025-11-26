@@ -81,7 +81,7 @@ public class BatchCoordinatorSaga : Saga<BatchCoordinatorSagaData>,
         Data.BlobPath = message.BlobPath;
         Data.ReceivedAt = message.ReceivedAt;
         Data.StartedAt = DateTime.UtcNow;
-        Data.CurrentStatus = "Downloading";
+        Data.CurrentStatus = ProcessingStatus.Downloading;
 
         try
         {
@@ -107,7 +107,7 @@ public class BatchCoordinatorSaga : Saga<BatchCoordinatorSagaData>,
             }
 
             Data.TotalItems = billableFeed.BillingDetails.Count;
-            Data.CurrentStatus = "Processing";
+            Data.CurrentStatus = ProcessingStatus.Processing;
 
             _logger.LogInformation(
                 "Dispatching {ItemCount} items for processing: BatchId={BatchId}",
@@ -218,7 +218,7 @@ public class BatchCoordinatorSaga : Saga<BatchCoordinatorSagaData>,
             "Batch processing timeout: BatchId={BatchId}, Processed={Processed}/{Total}",
             timeout.BatchId, Data.ProcessedItemCount, Data.TotalItems);
 
-        Data.CurrentStatus = "TimedOut";
+        Data.CurrentStatus = ProcessingStatus.TimedOut;
         Data.Warnings.Add($"Batch timed out after processing {Data.ProcessedItemCount}/{Data.TotalItems} items");
 
         await RaiseCompletionEvent(context);
