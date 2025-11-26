@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\InsuranceEIS.Domain\InsuranceEIS.Domain.csproj" />
+    <ProjectReference Include="..\InsuranceEIS.Infrastructure\InsuranceEIS.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

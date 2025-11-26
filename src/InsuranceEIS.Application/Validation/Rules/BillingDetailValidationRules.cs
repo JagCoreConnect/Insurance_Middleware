@@ -14,6 +14,7 @@
 
 using InsuranceEIS.Application.Validation.Framework;
 using InsuranceEIS.Domain.Models.Billable;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace InsuranceEIS.Application.Validation.Rules;
 

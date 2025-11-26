@@ -1,11 +1,12 @@
+using System.Net.Http.Json;
+using System.Text.Json;
+using InsuranceEIS.Application.Configuration;
 using InsuranceEIS.Application.Interfaces;
 using InsuranceEIS.Domain.Enums;
 using InsuranceEIS.Infrastructure.Configuration;
 using InsuranceEIS.Infrastructure.EIS.Models;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using System.Net.Http.Json;
-using System.Text.Json;
 
 namespace InsuranceEIS.Infrastructure.EIS;
 
@@ -48,7 +49,7 @@ public class EISIntegrationService : IEISIntegrationService
             if (response.IsSuccessStatusCode)
             {
                 var eisResponse = await response.Content.ReadFromJsonAsync<EISResponse>(cancellationToken);
-                var responseJson = JsonSerializer.Serialize(eisResponse);
+                var responseJson = JsonSerializer.Serialize(eisResponse, JsonSerializationOptions.Default);
 
                 _logger.LogInformation("EIS integration successful for feed type {FeedType}", feedType);
                 return (true, responseJson, null);

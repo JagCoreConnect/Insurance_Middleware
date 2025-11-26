@@ -16,6 +16,7 @@
 // =============================================================================
 
 using System.Text.Json;
+using InsuranceEIS.Application.Configuration;
 using InsuranceEIS.Application.Validation.Framework;
 using InsuranceEIS.Domain.Interfaces;
 using InsuranceEIS.Domain.Models.Billable;
@@ -81,7 +82,7 @@ public class BillingItemHandler :
             var validationContext = new ValidationContext
             {
                 CorrelationId = message.CorrelationId,
-                Properties =
+                Data =
                 {
                     ["BatchId"] = message.BatchId.ToString(),
                     ["ItemId"] = message.ItemId.ToString(),
@@ -102,8 +103,8 @@ public class BillingItemHandler :
                 var errorDetails = validationResult.Errors.Select(e => new ValidationErrorDetail
                 {
                     RuleId = e.RuleId,
-                    Field = e.Field,
-                    Message = e.Message,
+                    Field = e.FailedFields.FirstOrDefault() ?? string.Empty,
+                    Message = e.ErrorMessage ?? string.Empty,
                     Severity = e.Severity.ToString()
                 }).ToList();
 
@@ -210,7 +211,7 @@ public class BillingItemHandler :
                     ProductLine = billingItem.ProductLine,
                     TransactionType = billingItem.TransactionType,
                     InvoiceCount = billingItem.Invoices?.Count ?? 0
-                })
+                }, JsonSerializationOptions.Default)
             };
 
             await context.Publish(processedEvent);
@@ -244,8 +245,8 @@ public class BillingItemHandler :
                 validationResult.Errors.Select(e => new
                 {
                     e.RuleId,
-                    e.Field,
-                    e.Message,
+                    Field = e.FailedFields.FirstOrDefault() ?? string.Empty,
+                    Message = e.ErrorMessage ?? string.Empty,
                     Severity = e.Severity.ToString()
                 }).ToList());
 

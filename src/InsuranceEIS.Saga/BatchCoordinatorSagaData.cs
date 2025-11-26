@@ -6,6 +6,7 @@
 // and collects results from all child sagas.
 // =============================================================================
 
+using InsuranceEIS.Domain.Enums;
 using NServiceBus;
 
 namespace InsuranceEIS.Saga;
@@ -28,7 +29,7 @@ public class BatchCoordinatorSagaData : ContainSagaData
     /// <summary>
     /// Current processing status
     /// </summary>
-    public string CurrentStatus { get; set; } = "Received";
+    public ProcessingStatus CurrentStatus { get; set; } = ProcessingStatus.Received;
 
     /// <summary>
     /// Azure Blob URL where the file is stored
@@ -118,12 +119,20 @@ public class BatchCoordinatorSagaData : ContainSagaData
     /// <summary>
     /// Check if all items have been processed
     /// </summary>
-    public bool IsComplete => ProcessedItemCount >= TotalItems;
+    public bool IsComplete
+    {
+        get => ProcessedItemCount >= TotalItems;
+        // ReSharper disable once ValueParameterNotUsed - Required for NServiceBus saga serialization
+        set { }
+    }
 
     /// <summary>
     /// Calculate success rate
     /// </summary>
-    public double SuccessRate => TotalItems > 0
-        ? (double)SuccessfulItemCount / TotalItems * 100
-        : 0;
+    public double SuccessRate
+    {
+        get => TotalItems > 0 ? (double)SuccessfulItemCount / TotalItems * 100 : 0;
+        // ReSharper disable once ValueParameterNotUsed - Required for NServiceBus saga serialization
+        set { }
+    }
 }

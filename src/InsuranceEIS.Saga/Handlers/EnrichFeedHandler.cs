@@ -1,3 +1,5 @@
+using System.Text.Json;
+using InsuranceEIS.Application.Configuration;
 using InsuranceEIS.Application.Interfaces;
 using InsuranceEIS.Domain.Enums;
 using InsuranceEIS.Domain.Interfaces;
@@ -5,7 +7,6 @@ using InsuranceEIS.Messages.Commands;
 using InsuranceEIS.Messages.Events;
 using Microsoft.Extensions.Logging;
 using NServiceBus;
-using System.Text.Json;
 
 namespace InsuranceEIS.Saga.Handlers;
 
@@ -42,7 +43,7 @@ public class EnrichFeedHandler : IHandleMessages<EnrichFeedCommand>
             if (feed != null)
             {
                 feed.Status = ProcessingStatus.Enriched;
-                feed.EnrichedData = JsonSerializer.Serialize(enrichedData);
+                feed.EnrichedData = JsonSerializer.Serialize(enrichedData, JsonSerializationOptions.Default);
                 await _feedRepository.UpdateAsync(feed);
                 await _feedRepository.SaveChangesAsync();
             }
@@ -52,7 +53,7 @@ public class EnrichFeedHandler : IHandleMessages<EnrichFeedCommand>
                 FeedProcessingLogId = message.FeedProcessingLogId,
                 FeedIdentifier = message.FeedIdentifier,
                 IsSuccessful = isValid,
-                EnrichedDataJson = JsonSerializer.Serialize(enrichedData),
+                EnrichedDataJson = JsonSerializer.Serialize(enrichedData, JsonSerializationOptions.Default),
                 Warnings = new List<string>(),
                 CorrelationId = message.CorrelationId
             };

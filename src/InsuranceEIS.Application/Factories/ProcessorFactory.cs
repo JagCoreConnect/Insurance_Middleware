@@ -31,6 +31,7 @@
 // NO SAGA CHANGES REQUIRED!
 // =============================================================================
 
+using System.Collections.Concurrent;
 using InsuranceEIS.Application.Interfaces.Factories;
 using InsuranceEIS.Application.Interfaces.Processors;
 using InsuranceEIS.Domain.Enums;
@@ -50,7 +51,8 @@ public class ProcessorFactory : IProcessorFactory
 
     // Optional: Support for runtime processor registration
     // This allows dynamic processor registration without restarting the application
-    private readonly Dictionary<(Type ProcessorType, FeedType FeedType), object> _customProcessors = new();
+    // Using ConcurrentDictionary for thread-safe concurrent reads/writes
+    private readonly ConcurrentDictionary<(Type ProcessorType, FeedType FeedType), object> _customProcessors = new();
 
     /// <summary>
     /// Constructor with dependency injection

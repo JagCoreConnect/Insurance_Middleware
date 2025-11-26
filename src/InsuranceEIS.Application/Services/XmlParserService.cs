@@ -1,3 +1,4 @@
+using System.Text;
 using System.Xml;
 using System.Xml.Linq;
 using InsuranceEIS.Application.Interfaces;
@@ -9,6 +10,11 @@ namespace InsuranceEIS.Application.Services;
 public class XmlParserService : IXmlParserService
 {
     private readonly ILogger<XmlParserService> _logger;
+
+    // Large file threshold: 5MB
+    // Files larger than this will use streaming XmlReader instead of XDocument
+    // to reduce memory pressure and avoid LOH (Large Object Heap) fragmentation
+    private const int LargeFileSizeThreshold = 5 * 1024 * 1024; // 5MB
 
     public XmlParserService(ILogger<XmlParserService> logger)
     {
@@ -25,20 +31,44 @@ public class XmlParserService : IXmlParserService
 
         try
         {
-            var doc = XDocument.Parse(xmlContent);
+            var contentSize = Encoding.UTF8.GetByteCount(xmlContent);
+            var isLargeFile = contentSize > LargeFileSizeThreshold;
 
-            if (doc.Root == null)
+            if (isLargeFile)
             {
-                errors.Add("XML document has no root element");
-                return (false, parsedData, errors);
+                _logger.LogInformation(
+                    "Large XML file detected ({SizeKB} KB), using streaming parser",
+                    contentSize / 1024);
+
+                // Use streaming XmlReader for large files to reduce memory pressure
+                using var stringReader = new StringReader(xmlContent);
+                using var xmlReader = XmlReader.Create(stringReader, new XmlReaderSettings
+                {
+                    Async = true,
+                    IgnoreWhitespace = true,
+                    IgnoreComments = true
+                });
+
+                await ParseWithStreamingAsync(xmlReader, parsedData, feedType, cancellationToken);
             }
-
-            parsedData["RootElement"] = doc.Root.Name.LocalName;
-            parsedData["FeedType"] = feedType.ToString();
-
-            foreach (var element in doc.Root.Elements())
+            else
             {
-                ParseElement(element, parsedData, string.Empty);
+                // Use XDocument for small files (easier to work with)
+                var doc = XDocument.Parse(xmlContent);
+
+                if (doc.Root == null)
+                {
+                    errors.Add("XML document has no root element");
+                    return (false, parsedData, errors);
+                }
+
+                parsedData["RootElement"] = doc.Root.Name.LocalName;
+                parsedData["FeedType"] = feedType.ToString();
+
+                foreach (var element in doc.Root.Elements())
+                {
+                    ParseElement(element, parsedData, string.Empty);
+                }
             }
 
             ValidateRequiredFields(parsedData, feedType, errors);
@@ -46,8 +76,8 @@ public class XmlParserService : IXmlParserService
             var isValid = errors.Count == 0;
 
             _logger.LogInformation(
-                "XML parsing completed. Valid: {IsValid}, Fields: {FieldCount}, Errors: {ErrorCount}",
-                isValid, parsedData.Count, errors.Count);
+                "XML parsing completed. Valid: {IsValid}, Fields: {FieldCount}, Errors: {ErrorCount}, Method: {Method}",
+                isValid, parsedData.Count, errors.Count, isLargeFile ? "Streaming" : "DOM");
 
             return await Task.FromResult((isValid, parsedData, errors));
         }
@@ -56,6 +86,75 @@ public class XmlParserService : IXmlParserService
             _logger.LogError(ex, "XML parsing failed");
             errors.Add($"XML parsing error: {ex.Message}");
             return (false, parsedData, errors);
+        }
+    }
+
+    /// <summary>
+    /// Parse XML using streaming XmlReader for large files
+    /// Reduces memory pressure by not loading entire document into memory
+    /// </summary>
+    private async Task ParseWithStreamingAsync(
+        XmlReader reader,
+        Dictionary<string, object> parsedData,
+        FeedType feedType,
+        CancellationToken cancellationToken)
+    {
+        var elementStack = new Stack<string>();
+        string? rootElement = null;
+
+        while (await reader.ReadAsync())
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            switch (reader.NodeType)
+            {
+                case XmlNodeType.Element:
+                    var elementName = reader.LocalName;
+
+                    // Capture root element
+                    if (rootElement == null)
+                    {
+                        rootElement = elementName;
+                        parsedData["RootElement"] = rootElement;
+                        parsedData["FeedType"] = feedType.ToString();
+                    }
+
+                    elementStack.Push(elementName);
+
+                    // Read attributes
+                    if (reader.HasAttributes)
+                    {
+                        while (reader.MoveToNextAttribute())
+                        {
+                            var attrKey = $"{string.Join(".", elementStack.Reverse())}@{reader.LocalName}";
+                            parsedData[attrKey] = reader.Value;
+                        }
+                        reader.MoveToElement();
+                    }
+
+                    // If element is empty, pop it
+                    if (reader.IsEmptyElement)
+                    {
+                        elementStack.Pop();
+                    }
+                    break;
+
+                case XmlNodeType.Text:
+                case XmlNodeType.CDATA:
+                    if (elementStack.Count > 0)
+                    {
+                        var key = string.Join(".", elementStack.Reverse());
+                        parsedData[key] = reader.Value;
+                    }
+                    break;
+
+                case XmlNodeType.EndElement:
+                    if (elementStack.Count > 0)
+                    {
+                        elementStack.Pop();
+                    }
+                    break;
+            }
         }
     }
 

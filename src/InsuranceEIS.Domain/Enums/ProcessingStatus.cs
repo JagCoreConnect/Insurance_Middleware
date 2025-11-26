@@ -10,5 +10,8 @@ public enum ProcessingStatus
     Completed = 5,
     Failed = 6,
     Compensating = 7,
-    Compensated = 8
+    Compensated = 8,
+    Processing = 9,
+    TimedOut = 10,
+    Downloading = 11
 }
