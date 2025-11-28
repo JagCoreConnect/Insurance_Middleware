@@ -43,7 +43,7 @@ public class XmlParserService : IXmlParserService
             _logger.LogDebug("XML content size: {SizeKB} KB", contentSize / 1024);
 
             // Use XmlSerializer for strongly-typed deserialization
-            var serializer = new XmlSerializer(typeof(T));
+            var serializer = new System.Xml.Serialization.XmlSerializer(typeof(T));
 
             using var stringReader = new StringReader(xmlContent);
             using var xmlReader = XmlReader.Create(stringReader, new XmlReaderSettings
@@ -123,7 +123,7 @@ public class XmlParserService : IXmlParserService
         // Example: Validate required fields based on feed type
         // This keeps the parser simple and validation logic separate
     }
-
+    [Obsolete]
     public async Task<(bool IsValid, Dictionary<string, object> ParsedData, List<string> Errors)> ParseAndValidateAsync(
         string xmlContent,
         FeedType feedType,
@@ -196,6 +196,7 @@ public class XmlParserService : IXmlParserService
     /// Parse XML using streaming XmlReader for large files
     /// Reduces memory pressure by not loading entire document into memory
     /// </summary>
+    [Obsolete]
     private async Task ParseWithStreamingAsync(
         XmlReader reader,
         Dictionary<string, object> parsedData,
@@ -288,6 +289,7 @@ public class XmlParserService : IXmlParserService
         }
     }
 
+    [Obsolete]
     private void ParseElement(XElement element, Dictionary<string, object> data, string prefix)
     {
         var key = string.IsNullOrEmpty(prefix)
@@ -312,6 +314,7 @@ public class XmlParserService : IXmlParserService
         }
     }
 
+    [Obsolete]
     private void ValidateRequiredFields(Dictionary<string, object> data, FeedType feedType, List<string> errors)
     {
         var requiredFields = GetRequiredFieldsForFeedType(feedType);
@@ -325,6 +328,7 @@ public class XmlParserService : IXmlParserService
         }
     }
 
+    [Obsolete]
     private List<string> GetRequiredFieldsForFeedType(FeedType feedType)
     {
         return feedType switch

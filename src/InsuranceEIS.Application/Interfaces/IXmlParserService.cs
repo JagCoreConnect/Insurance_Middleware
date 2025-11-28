@@ -16,6 +16,7 @@ public interface IXmlParserService
     /// <summary>
     /// Parse and validate XML to dictionary (legacy support)
     /// </summary>
+    [Obsolete]
     Task<(bool IsValid, Dictionary<string, object> ParsedData, List<string> Errors)> ParseAndValidateAsync(
         string xmlContent,
         FeedType feedType,
