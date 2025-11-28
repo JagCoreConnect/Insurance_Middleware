@@ -1,8 +1,10 @@
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
+using System.Xml.Serialization;
 using InsuranceEIS.Application.Interfaces;
 using InsuranceEIS.Domain.Enums;
+using InsuranceEIS.Domain.Models.Feeds;
 using Microsoft.Extensions.Logging;
 
 namespace InsuranceEIS.Application.Services;
@@ -19,6 +21,107 @@ public class XmlParserService : IXmlParserService
     public XmlParserService(ILogger<XmlParserService> logger)
     {
         _logger = logger;
+    }
+
+    /// <summary>
+    /// Parse and validate XML to strongly-typed model using XmlSerializer
+    /// </summary>
+    public async Task<(bool IsValid, T ParsedData, List<string> Errors)> ParseAndValidateAsync<T>(
+        string xmlContent,
+        FeedType feedType,
+        CancellationToken cancellationToken = default) where T : class, IFeedModel, new()
+    {
+        var errors = new List<string>();
+        T parsedData = new T();
+
+        try
+        {
+            _logger.LogInformation("Parsing XML to strongly-typed model {ModelType} for feed type {FeedType}",
+                typeof(T).Name, feedType);
+
+            var contentSize = Encoding.UTF8.GetByteCount(xmlContent);
+            _logger.LogDebug("XML content size: {SizeKB} KB", contentSize / 1024);
+
+            // Use XmlSerializer for strongly-typed deserialization
+            var serializer = new XmlSerializer(typeof(T));
+
+            using var stringReader = new StringReader(xmlContent);
+            using var xmlReader = XmlReader.Create(stringReader, new XmlReaderSettings
+            {
+                Async = true,
+                IgnoreWhitespace = true,
+                IgnoreComments = true,
+                DtdProcessing = DtdProcessing.Prohibit, // Security: Prevent XXE attacks
+                XmlResolver = null // Security: Disable external entity resolution
+            });
+
+            var result = (T?)serializer.Deserialize(xmlReader);
+
+            if (result == null)
+            {
+                errors.Add("XML deserialization resulted in null object");
+                _logger.LogWarning("XML deserialization failed - result is null");
+                return (false, parsedData, errors);
+            }
+
+            parsedData = result;
+
+            // Validate that the parsed model's FeedType matches the expected FeedType
+            if (parsedData.FeedType != feedType)
+            {
+                errors.Add($"Feed type mismatch: Expected {feedType}, but model indicates {parsedData.FeedType}");
+                _logger.LogWarning("Feed type mismatch: Expected {Expected}, Got {Actual}",
+                    feedType, parsedData.FeedType);
+            }
+
+            // Perform basic validation (can be extended with FluentValidation)
+            ValidateTypedModel(parsedData, errors);
+
+            var isValid = errors.Count == 0;
+
+            _logger.LogInformation(
+                "Strongly-typed XML parsing completed. Valid: {IsValid}, ModelType: {ModelType}, Errors: {ErrorCount}",
+                isValid, typeof(T).Name, errors.Count);
+
+            return await Task.FromResult((isValid, parsedData, errors));
+        }
+        catch (InvalidOperationException ex) when (ex.InnerException is XmlException xmlEx)
+        {
+            _logger.LogError(ex, "XML parsing failed for type {ModelType}", typeof(T).Name);
+            errors.Add($"XML parsing error: {xmlEx.Message} at line {xmlEx.LineNumber}, position {xmlEx.LinePosition}");
+            return (false, parsedData, errors);
+        }
+        catch (InvalidOperationException ex)
+        {
+            _logger.LogError(ex, "XML deserialization failed for type {ModelType}", typeof(T).Name);
+            errors.Add($"XML deserialization error: {ex.Message}");
+            return (false, parsedData, errors);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unexpected error during XML parsing for type {ModelType}", typeof(T).Name);
+            errors.Add($"Unexpected error: {ex.Message}");
+            return (false, parsedData, errors);
+        }
+    }
+
+    /// <summary>
+    /// Basic validation for strongly-typed models
+    /// Can be extended with FluentValidation for more complex scenarios
+    /// </summary>
+    private void ValidateTypedModel<T>(T model, List<string> errors) where T : class, IFeedModel
+    {
+        // Basic validation - can be customized per feed type
+        // For now, just check that the model is not null
+        if (model == null)
+        {
+            errors.Add("Parsed model is null");
+            return;
+        }
+
+        // Additional validation can be added here or delegated to FluentValidation
+        // Example: Validate required fields based on feed type
+        // This keeps the parser simple and validation logic separate
     }
 
     public async Task<(bool IsValid, Dictionary<string, object> ParsedData, List<string> Errors)> ParseAndValidateAsync(
