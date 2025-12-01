@@ -20,6 +20,8 @@ using InsuranceEIS.Application.Interfaces.Processors;
 using InsuranceEIS.Application.Processors;
 using InsuranceEIS.Application.Services;
 using InsuranceEIS.Domain.Interfaces;
+using InsuranceEIS.Domain.Models.Billable;
+using InsuranceEIS.Domain.Models.Feeds;
 using InsuranceEIS.Infrastructure.Configuration;
 using InsuranceEIS.Infrastructure.EIS;
 using InsuranceEIS.Infrastructure.ParentCompany;
@@ -149,6 +151,20 @@ builder.Services.AddSingleton<IProcessorFactory, ProcessorFactory>();
 builder.Services.AddScoped<IValidationProcessor, PolicyValidationProcessor>();    // Validates Policy feeds
 builder.Services.AddScoped<IValidationProcessor, BillingValidationProcessor>();   // Validates Billing feeds
 builder.Services.AddScoped<IValidationProcessor, ClaimsValidationProcessor>();    // Validates Claims feeds
+
+// =============================================================================
+// STRONGLY-TYPED VALIDATION PROCESSORS
+// =============================================================================
+// Register strongly-typed validation processors that parse XML to typed models
+// These provide better type safety and support for complex XML structures
+builder.Services.AddScoped<ITypedValidationProcessor<PolicyFeedModel>, PolicyTypedValidationProcessor>();
+builder.Services.AddScoped<ITypedValidationProcessor<BillingFeedModel>, BillingTypedValidationProcessor>();
+builder.Services.AddScoped<ITypedValidationProcessor<ClaimsFeedModel>, ClaimsTypedValidationProcessor>();
+builder.Services.AddScoped<ITypedValidationProcessor<PaymentFeedModel>, PaymentTypedValidationProcessor>();
+builder.Services.AddScoped<ITypedValidationProcessor<EndorsementFeedModel>, EndorsementTypedValidationProcessor>();
+builder.Services.AddScoped<ITypedValidationProcessor<CancellationFeedModel>, CancellationTypedValidationProcessor>();
+builder.Services.AddScoped<ITypedValidationProcessor<RenewalFeedModel>, RenewalTypedValidationProcessor>();
+builder.Services.AddScoped<ITypedValidationProcessor<BillableFeed>, BillableTypedValidationProcessor>();
 
 // =============================================================================
 // GENERIC PROCESSORS (Work with all feed types)

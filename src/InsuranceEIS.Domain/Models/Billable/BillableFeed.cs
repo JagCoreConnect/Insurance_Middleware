@@ -6,6 +6,8 @@
 // =============================================================================
 
 using System.Xml.Serialization;
+using InsuranceEIS.Domain.Enums;
+using InsuranceEIS.Domain.Models.Feeds;
 
 namespace InsuranceEIS.Domain.Models.Billable;
 
@@ -13,8 +15,10 @@ namespace InsuranceEIS.Domain.Models.Billable;
 /// Root element for BillableFeed XML - contains batch of billing items
 /// </summary>
 [XmlRoot("BillableFeed")]
-public class BillableFeed
+public class BillableFeed : IFeedModel
 {
+    [XmlIgnore]
+    public FeedType FeedType => FeedType.Billable;
     /// <summary>
     /// Unique identifier for the entire batch - used for tracking and correlation
     /// </summary>
