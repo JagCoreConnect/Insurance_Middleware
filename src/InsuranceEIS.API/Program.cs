@@ -13,26 +13,13 @@ using InsuranceEIS.API;
 using InsuranceEIS.API.Authentication;
 using InsuranceEIS.API.Validators;
 using InsuranceEIS.Application.DependencyInjection;
-using InsuranceEIS.Application.Factories;
-using InsuranceEIS.Application.Interfaces;
-using InsuranceEIS.Application.Interfaces.Factories;
-using InsuranceEIS.Application.Interfaces.Processors;
-using InsuranceEIS.Application.Processors;
-using InsuranceEIS.Application.Services;
-using InsuranceEIS.Domain.Interfaces;
-using InsuranceEIS.Domain.Models.Billable;
-using InsuranceEIS.Domain.Models.Feeds;
 using InsuranceEIS.Infrastructure.Configuration;
-using InsuranceEIS.Infrastructure.EIS;
-using InsuranceEIS.Infrastructure.ParentCompany;
+using InsuranceEIS.Infrastructure.DependencyInjection;
 using InsuranceEIS.Infrastructure.Persistence;
-using InsuranceEIS.Infrastructure.Persistence.Repositories;
 using InsuranceEIS.Infrastructure.Resilience;
 using InsuranceEIS.Mapping;
 using InsuranceEIS.Persistence;
-using InsuranceEIS.Persistence.Repositories;
-using InsuranceEIS.Saga;
-using InsuranceEIS.Saga.Handlers;
+using InsuranceEIS.Persistence.DependencyInjection;
 using Microsoft.EntityFrameworkCore;
 using NServiceBus;
 using Serilog;
@@ -112,68 +99,24 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 // =============================================================================
-// REPOSITORY PATTERN REGISTRATION
+// AUTO-DISCOVERY SERVICE REGISTRATION
 // =============================================================================
-// Register repositories for data access abstraction
-// Using Scoped lifetime since they depend on DbContext (also scoped)
-builder.Services.AddScoped<IFeedProcessingLogRepository, FeedProcessingLogRepository>();         // Feed lifecycle tracking
-builder.Services.AddScoped<IMappingConfigurationRepository, MappingConfigurationRepository>();   // Database-driven field mappings
-builder.Services.AddScoped<IEnrichmentCacheRepository, EnrichmentCacheRepository>();             // Cached parent company data
+// Automatically discover and register services by scanning assemblies
+// This eliminates manual registration and ensures all services are properly registered
+// Services are registered based on naming conventions:
+// - Repositories (Scoped - tied to DbContext lifetime)
+// - Services (Scoped - per HTTP request)
+// - Processors (Scoped - per HTTP request)
+// - Factories (Singleton - stateless, thread-safe)
 
-// =============================================================================
-// APPLICATION SERVICES
-// =============================================================================
-// Register core business logic services
-// All services are Scoped to ensure they're created per HTTP request
-builder.Services.AddScoped<IXmlParserService, XmlParserService>();               // XML parsing and validation
-builder.Services.AddScoped<IXsdValidationService, XsdValidationService>();       // XSD schema validation
-builder.Services.AddScoped<IDataEnrichmentService, DataEnrichmentService>();     // Orchestrates data enrichment from parent SDK
-builder.Services.AddScoped<IMappingService, MappingService>();                   // Field mapping and transformation
-builder.Services.AddScoped<IParentCompanyService, ParentCompanyService>();       // Parent company SDK wrapper with caching
-builder.Services.AddScoped<IEISIntegrationService, EISIntegrationService>();     // EIS REST API client
+// Register Persistence layer services (Repositories)
+builder.Services.AddPersistenceServices();
 
-// =============================================================================
-// PROCESSOR FACTORY (Strategy + Factory Pattern)
-// =============================================================================
-// Register the ProcessorFactory as Singleton - it's thread-safe and stateless
-// The factory uses dependency injection to discover all registered processors
-// and selects the appropriate processor based on feed type using the
-// SupportsType() method (Strategy Pattern)
-builder.Services.AddSingleton<IProcessorFactory, ProcessorFactory>();
+// Register Infrastructure layer services (EIS, ParentCompany, etc.)
+builder.Services.AddInfrastructureServices();
 
-// =============================================================================
-// VALIDATION PROCESSORS (Strategy Pattern)
-// =============================================================================
-// Register feed-type-specific validation processors
-// Each processor implements IValidationProcessor and defines which feed type
-// it supports via the SupportsType() method
-// The factory will automatically select the correct processor at runtime
-builder.Services.AddScoped<IValidationProcessor, PolicyValidationProcessor>();    // Validates Policy feeds
-builder.Services.AddScoped<IValidationProcessor, BillingValidationProcessor>();   // Validates Billing feeds
-builder.Services.AddScoped<IValidationProcessor, ClaimsValidationProcessor>();    // Validates Claims feeds
-
-// =============================================================================
-// STRONGLY-TYPED VALIDATION PROCESSORS
-// =============================================================================
-// Register strongly-typed validation processors that parse XML to typed models
-// These provide better type safety and support for complex XML structures
-builder.Services.AddScoped<ITypedValidationProcessor<PolicyFeedModel>, PolicyTypedValidationProcessor>();
-builder.Services.AddScoped<ITypedValidationProcessor<BillingFeedModel>, BillingTypedValidationProcessor>();
-builder.Services.AddScoped<ITypedValidationProcessor<ClaimsFeedModel>, ClaimsTypedValidationProcessor>();
-builder.Services.AddScoped<ITypedValidationProcessor<PaymentFeedModel>, PaymentTypedValidationProcessor>();
-builder.Services.AddScoped<ITypedValidationProcessor<EndorsementFeedModel>, EndorsementTypedValidationProcessor>();
-builder.Services.AddScoped<ITypedValidationProcessor<CancellationFeedModel>, CancellationTypedValidationProcessor>();
-builder.Services.AddScoped<ITypedValidationProcessor<RenewalFeedModel>, RenewalTypedValidationProcessor>();
-builder.Services.AddScoped<ITypedValidationProcessor<BillableFeed>, BillableTypedValidationProcessor>();
-
-// =============================================================================
-// GENERIC PROCESSORS (Work with all feed types)
-// =============================================================================
-// These processors are generic and work with any feed type
-// They use injected services to perform their operations
-builder.Services.AddScoped<IEnrichmentProcessor, GenericEnrichmentProcessor>();   // Enriches data from parent company SDK
-builder.Services.AddScoped<IMappingProcessor, GenericMappingProcessor>();         // Maps source fields to EIS target fields
-builder.Services.AddScoped<IExecutionProcessor, GenericExecutionProcessor>();     // Executes EIS API integration
+// Register Application layer services (Processors, Factories, Application Services)
+builder.Services.AddApplicationServices();
 
 // =============================================================================
 // CACHING
@@ -219,10 +162,8 @@ builder.Services.AddMappingServices();
 // - Dual notification system (NServiceBus + Event Grid)
 builder.Services.AddBillableFeedProcessing(builder.Configuration);
 
-// Register rejection repository for storing validation failures
-builder.Services.AddScoped<IBillingItemRejectionRepository, BillingItemRejectionRepository>();
-
 // Register Infrastructure DbContext (for batch processing entities)
+// Note: BillingItemRejectionRepository is auto-registered by AddInfrastructureServices()
 builder.Services.AddDbContext<InsuranceEISDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
