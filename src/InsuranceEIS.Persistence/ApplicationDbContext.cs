@@ -107,44 +107,7 @@ public class ApplicationDbContext : DbContext
 
     private void SeedData(ModelBuilder modelBuilder)
     {
-        var policyMappings = new[]
-        {
-            new MappingConfiguration
-            {
-                Id = Guid.NewGuid(),
-                FeedType = Domain.Enums.FeedType.Policy,
-                SourceField = "PolicyNumber",
-                TargetField = "policyNumber",
-                IsRequired = true,
-                Order = 1,
-                IsActive = true,
-                CreatedAt = DateTime.UtcNow
-            },
-            new MappingConfiguration
-            {
-                Id = Guid.NewGuid(),
-                FeedType = Domain.Enums.FeedType.Policy,
-                SourceField = "PolicyDetails.PolicyHolderName",
-                TargetField = "policyHolderName",
-                IsRequired = true,
-                Order = 2,
-                IsActive = true,
-                CreatedAt = DateTime.UtcNow
-            },
-            new MappingConfiguration
-            {
-                Id = Guid.NewGuid(),
-                FeedType = Domain.Enums.FeedType.Policy,
-                SourceField = "PolicyDetails.EffectiveDate",
-                TargetField = "effectiveDate",
-                TransformRule = "dateformat",
-                IsRequired = true,
-                Order = 3,
-                IsActive = true,
-                CreatedAt = DateTime.UtcNow
-            }
-        };
-
-        modelBuilder.Entity<MappingConfiguration>().HasData(policyMappings);
+        // Note: Mapping configurations for Billable feed type (FeedType.Billable) from Parentcompany
+        // can be seeded here as needed. Currently empty to allow configuration through the application.
     }
 }

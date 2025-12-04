@@ -112,16 +112,5 @@ CREATE INDEX IX_IntegrationErrorLogs_Timestamp ON IntegrationErrorLogs(Timestamp
 CREATE INDEX IX_IntegrationErrorLogs_CorrelationId ON IntegrationErrorLogs(CorrelationId);
 
 -- Seed Data for Mapping Configurations
-INSERT INTO MappingConfigurations (Id, FeedType, SourceField, TargetField, IsRequired, [Order], IsActive)
-VALUES
-    (NEWID(), 1, 'PolicyNumber', 'policyNumber', 1, 1, 1),
-    (NEWID(), 1, 'PolicyDetails.PolicyHolderName', 'policyHolderName', 1, 2, 1),
-    (NEWID(), 1, 'PolicyDetails.EffectiveDate', 'effectiveDate', 1, 3, 1),
-    (NEWID(), 1, 'PolicyDetails.ExpirationDate', 'expirationDate', 1, 4, 1),
-    (NEWID(), 1, 'PolicyDetails.Premium', 'premium', 1, 5, 1),
-    (NEWID(), 2, 'PolicyNumber', 'policyNumber', 1, 1, 1),
-    (NEWID(), 2, 'BillingDate', 'billingDate', 1, 2, 1),
-    (NEWID(), 2, 'Amount', 'amount', 1, 3, 1),
-    (NEWID(), 3, 'ClaimNumber', 'claimNumber', 1, 1, 1),
-    (NEWID(), 3, 'PolicyNumber', 'policyNumber', 1, 2, 1),
-    (NEWID(), 3, 'LossDate', 'lossDate', 1, 3, 1);
+-- Note: Mapping configurations for Billable feed type (FeedType = 1) from Parentcompany
+-- can be added here as needed. Currently empty to allow configuration through the application.

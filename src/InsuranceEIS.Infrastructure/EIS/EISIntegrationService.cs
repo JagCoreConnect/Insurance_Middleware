@@ -90,10 +90,7 @@ public class EISIntegrationService : IEISIntegrationService
     {
         return feedType switch
         {
-            FeedType.Policy => _settings.Endpoints.GetValueOrDefault("Policy"),
-            FeedType.Billing => _settings.Endpoints.GetValueOrDefault("Billing"),
-            FeedType.Claims => _settings.Endpoints.GetValueOrDefault("Claims"),
-            FeedType.Payment => _settings.Endpoints.GetValueOrDefault("Payment"),
+            FeedType.Billable => _settings.Endpoints.GetValueOrDefault("Billable"),
             _ => null
         };
     }

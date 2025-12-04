@@ -271,13 +271,6 @@ public class XmlParserService : IXmlParserService
 
             return rootName switch
             {
-                var name when name?.Contains("policy") == true => FeedType.Policy,
-                var name when name?.Contains("billing") == true => FeedType.Billing,
-                var name when name?.Contains("claim") == true => FeedType.Claims,
-                var name when name?.Contains("payment") == true => FeedType.Payment,
-                var name when name?.Contains("endorsement") == true => FeedType.Endorsement,
-                var name when name?.Contains("cancellation") == true => FeedType.Cancellation,
-                var name when name?.Contains("renewal") == true => FeedType.Renewal,
                 var name when name?.Contains("billablefeed") == true => FeedType.Billable,
                 _ => FeedType.Unknown
             };
@@ -333,10 +326,7 @@ public class XmlParserService : IXmlParserService
     {
         return feedType switch
         {
-            FeedType.Policy => new List<string> { "PolicyNumber", "EffectiveDate" },
-            FeedType.Billing => new List<string> { "PolicyNumber", "BillingDate", "Amount" },
-            FeedType.Claims => new List<string> { "ClaimNumber", "PolicyNumber", "LossDate" },
-            FeedType.Payment => new List<string> { "PolicyNumber", "PaymentAmount", "PaymentDate" },
+            FeedType.Billable => new List<string>(),
             _ => new List<string>()
         };
     }

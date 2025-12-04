@@ -79,10 +79,8 @@ public class ProcessorFactory : IProcessorFactory
     /// 4. Returns the first processor that returns true
     /// 5. Throws exception if no processor found
     ///
-    /// Example processors:
-    /// - PolicyValidationProcessor.SupportsType(FeedType.Policy) => true
-    /// - BillingValidationProcessor.SupportsType(FeedType.Billing) => true
-    /// - ClaimsValidationProcessor.SupportsType(FeedType.Claims) => true
+    /// Example processor:
+    /// - BillableTypedValidationProcessor.SupportsType(FeedType.Billable) => true
     /// </remarks>
     public IValidationProcessor GetValidationProcessor(FeedType feedType)
     {

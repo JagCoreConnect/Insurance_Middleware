@@ -110,12 +110,8 @@ public class XsdValidationService : IXsdValidationService
         try
         {
             // Map feed types to their schema resource names
-            var schemaMapping = new Dictionary<FeedType, string>
-            {
-                { FeedType.Policy, "InsuranceEIS.API.Schemas.PolicyFeed.xsd" },
-                { FeedType.Billing, "InsuranceEIS.API.Schemas.BillingFeed.xsd" },
-                { FeedType.Claims, "InsuranceEIS.API.Schemas.ClaimsFeed.xsd" }
-            };
+            // Note: Billable feed type does not require XSD validation
+            var schemaMapping = new Dictionary<FeedType, string>();
 
             // Load each schema
             foreach (var (feedType, resourceName) in schemaMapping)

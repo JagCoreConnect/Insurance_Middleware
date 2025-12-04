@@ -142,28 +142,10 @@ builder.Services.AddScoped<IEISIntegrationService, EISIntegrationService>();    
 builder.Services.AddSingleton<IProcessorFactory, ProcessorFactory>();
 
 // =============================================================================
-// VALIDATION PROCESSORS (Strategy Pattern)
+// STRONGLY-TYPED VALIDATION PROCESSOR
 // =============================================================================
-// Register feed-type-specific validation processors
-// Each processor implements IValidationProcessor and defines which feed type
-// it supports via the SupportsType() method
-// The factory will automatically select the correct processor at runtime
-builder.Services.AddScoped<IValidationProcessor, PolicyValidationProcessor>();    // Validates Policy feeds
-builder.Services.AddScoped<IValidationProcessor, BillingValidationProcessor>();   // Validates Billing feeds
-builder.Services.AddScoped<IValidationProcessor, ClaimsValidationProcessor>();    // Validates Claims feeds
-
-// =============================================================================
-// STRONGLY-TYPED VALIDATION PROCESSORS
-// =============================================================================
-// Register strongly-typed validation processors that parse XML to typed models
-// These provide better type safety and support for complex XML structures
-builder.Services.AddScoped<ITypedValidationProcessor<PolicyFeedModel>, PolicyTypedValidationProcessor>();
-builder.Services.AddScoped<ITypedValidationProcessor<BillingFeedModel>, BillingTypedValidationProcessor>();
-builder.Services.AddScoped<ITypedValidationProcessor<ClaimsFeedModel>, ClaimsTypedValidationProcessor>();
-builder.Services.AddScoped<ITypedValidationProcessor<PaymentFeedModel>, PaymentTypedValidationProcessor>();
-builder.Services.AddScoped<ITypedValidationProcessor<EndorsementFeedModel>, EndorsementTypedValidationProcessor>();
-builder.Services.AddScoped<ITypedValidationProcessor<CancellationFeedModel>, CancellationTypedValidationProcessor>();
-builder.Services.AddScoped<ITypedValidationProcessor<RenewalFeedModel>, RenewalTypedValidationProcessor>();
+// Register the Billable feed validation processor for Parentcompany feeds
+// This processor parses XML directly to the strongly-typed BillableFeed model
 builder.Services.AddScoped<ITypedValidationProcessor<BillableFeed>, BillableTypedValidationProcessor>();
 
 // =============================================================================
